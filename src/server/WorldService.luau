@@ -93,7 +93,10 @@ function WorldService.UpdateBat(player: Player)
 	grip.Name = "BatGrip"
 	grip.Part0 = hand :: BasePart
 	grip.Part1 = handle
-	grip.C0 = Skins.GRIP_IDLE
+	-- R15 hand, or the bottom of an R6 arm. The client animates C0 = hand offset * grip orientation.
+	local handOffset = if hand.Name == "RightHand" then Skins.HAND_OFFSET_R15 else Skins.HAND_OFFSET_R6
+	grip:SetAttribute("HandOffset", handOffset)
+	grip.C0 = CFrame.new(handOffset) * Skins.GRIP_IDLE
 	grip.C1 = handle.CFrame:Inverse() * CFrame.new(Skins.GRIP_X, 0, 0)
 	grip.Parent = handle
 	bat.Parent = character

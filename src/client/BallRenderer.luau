@@ -205,10 +205,11 @@ end
 --[[
 	TV camera TUNING. Offsets are in the batter's own frame, measured from the contact point:
 	  X = to the batter's right (toward the catcher), Y = up, Z = behind the batter (negative = in front of them).
-	The camera looks at the contact point, so that spot is in the middle of the screen and the batter is off to the side.
+	Default: behind the batter and off to his right, so you see his back and right shoulder;
+	the contact point is in the middle of the screen with the batter left of it, and the pitch comes in from the left.
 ]]
-local TV_CAMERA_OFFSET = Vector3.new(7, 1.6, -11)
-local TV_LOOK_OFFSET = Vector3.new(0, -0.2, 0)
+local TV_CAMERA_OFFSET = Vector3.new(9, 3, 8)
+local TV_LOOK_OFFSET = Vector3.new(-1, -0.2, -1) -- aim slightly past the contact point, toward the field
 local TV_FOV = 48
 local SLOWMO_FOV = 34 -- zooms in during the slow motion
 
@@ -223,7 +224,7 @@ local function battingCameraCFrame(origin: Vector3): CFrame
 	local batter = CFrame.lookAt(origin, origin + Vector3.new(-1, 0, 0)) -- same facing as the server uses
 	local contact = origin + Worlds.ContactOffset
 	local position = contact + batter:VectorToWorldSpace(TV_CAMERA_OFFSET)
-	return CFrame.lookAt(position, contact + TV_LOOK_OFFSET)
+	return CFrame.lookAt(position, contact + batter:VectorToWorldSpace(TV_LOOK_OFFSET))
 end
 
 local function cameraStep(dt: number)

@@ -12,16 +12,23 @@
 
 local Skins = {}
 
-Skins.GRIP_X = 0.35
+-- All bats are built this much bigger than a real bat (simulator style, and easier to see).
+Skins.BAT_SCALE = 1.5
 
--- Bat held in the hand (Motor6D C0 relative to the hand):
+Skins.GRIP_X = 0.35 * Skins.BAT_SCALE
+
+-- Where the grip sits relative to the hand part: R15 hand, or the bottom of an R6 arm.
+Skins.HAND_OFFSET_R15 = Vector3.new(0, -0.2, 0)
+Skins.HAND_OFFSET_R6 = Vector3.new(0, -1, 0)
+
+-- Bat orientation in the hand (rotation only; the hand offset is added on top):
 -- Idle: bat up along the forearm, resting back near the shoulder.
-Skins.GRIP_IDLE = CFrame.new(0, -0.2, 0) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+Skins.GRIP_IDLE = CFrame.Angles(math.rad(25), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
 -- Stance: bat pointing up and back over the shoulder (solved for the Stance pose in BatterAnimator).
 Skins.GRIP_STANCE =
-	CFrame.fromMatrix(Vector3.new(0, -0.2, 0), Vector3.new(0.1386, 0.9647, -0.2238), Vector3.new(-0.9898, 0.1422, 0))
+	CFrame.fromMatrix(Vector3.zero, Vector3.new(0.1386, 0.9647, -0.2238), Vector3.new(-0.9898, 0.1422, 0))
 -- Swing: bat continues the direction of the arm (arms forward = bat forward).
-Skins.GRIP_SWING = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(-90))
+Skins.GRIP_SWING = CFrame.Angles(0, 0, math.rad(-90))
 
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -252,8 +259,8 @@ end
 
 function Skins.BuildBat(def): Model
 	local style: BatStyle = BAT_STYLES[def.Id] or {}
-	local length = style.Length or 4
-	local thick = style.Thickness or 0.42
+	local length = (style.Length or 4) * Skins.BAT_SCALE
+	local thick = (style.Thickness or 0.42) * Skins.BAT_SCALE
 	local main = {
 		Material = style.Material or Enum.Material.SmoothPlastic,
 		Color = style.Color or def.Color,
@@ -274,7 +281,7 @@ function Skins.BuildBat(def): Model
 	handle.Parent = model
 	model.PrimaryPart = handle
 
-	cylinder(-0.1, 0.04, thick * 0.8, main).Parent = model -- knob
+	cylinder(-0.1 * Skins.BAT_SCALE, 0.04, thick * 0.8, main).Parent = model -- knob
 	cylinder(length * 0.42, length * 0.62, thick * 0.75, main).Parent = model -- taper
 	local barrel = cylinder(length * 0.62, length - thick / 2, thick, main)
 	barrel.Name = "Barrel"
@@ -296,7 +303,7 @@ function Skins.BuildBat(def): Model
 	for _, ring in style.Rings or {} do
 		local x = length * ring.At
 		local diameter = if ring.At >= 0.62 then thick * 1.06 else thick * 0.8
-		cylinder(x - 0.07, x + 0.07, diameter, {
+		cylinder(x - 0.07 * Skins.BAT_SCALE, x + 0.07 * Skins.BAT_SCALE, diameter, {
 			Material = if ring.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 			Color = ring.Color,
 		}).Parent =
@@ -311,15 +318,17 @@ function Skins.BuildBat(def): Model
 			local spike = newPart({
 				Material = Enum.Material.Metal,
 				Color = style.Spikes,
-				Size = Vector3.new(0.09, 0.32, 0.09),
+				Size = Vector3.new(0.09, 0.32, 0.09) * Skins.BAT_SCALE,
 			})
-			spike.CFrame = CFrame.new(x, 0, 0) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, thick / 2 + 0.12, 0)
+			spike.CFrame = CFrame.new(x, 0, 0)
+				* CFrame.Angles(angle, 0, 0)
+				* CFrame.new(0, thick / 2 + 0.12 * Skins.BAT_SCALE, 0)
 			spike.Parent = model
 		end
 	end
 
 	if style.Branch then
-		local stub = cylinder(-0.25, 0.25, thick * 0.55, main)
+		local stub = cylinder(-0.25 * Skins.BAT_SCALE, 0.25 * Skins.BAT_SCALE, thick * 0.55, main)
 		stub.CFrame = CFrame.new(length * 0.55, thick * 0.35, 0) * CFrame.Angles(0, 0, math.rad(40))
 		stub.Parent = model
 	end
@@ -436,8 +445,10 @@ function Skins.FillViewport(viewport: ViewportFrame, def, isBat: boolean)
 		-- Tilt it diagonally so it fills the frame nicely
 		bat:PivotTo(CFrame.Angles(0, 0, math.rad(28)))
 		bat.Parent = viewport
-		local center = bat:GetBoundingBox().Position
-		camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0.3, 6.2), center)
+		local boxCFrame, boxSize = bat:GetBoundingBox()
+		local center = boxCFrame.Position
+		-- Back off far enough for the whole bat to fit
+		camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0.3, boxSize.Magnitude * 1.45), center)
 	else
 		local ball = Skins.BuildBall(def)
 		ball.Parent = viewport

@@ -1,17 +1,20 @@
 --[[
 	BatterAnimator
 	Code-driven batting animation (no uploaded animation assets needed).
-	Works by rotating the character's joints (R15): Waist (torso twist), both shoulders (arms),
-	and the bat grip (bat up behind the head -> bat along the arms).
+
+	How it works: every frame, right after Roblox plays the normal character animations (idle, walk...),
+	we add extra rotations on top of three joints: the torso twist and both shoulders. It writes to the
+	joints' `Transform`, so it works for:
+	  - R15 and R6 characters
+	  - classic Motor6D joints and Roblox's newer AnimationConstraint joints
+	The bat itself is turned by changing its grip (bat over the shoulder -> bat along the arms).
 
 	The batter stands side-on (facing across the plate, left shoulder toward the pitching machine).
 	Poses:
 	  Idle     - arms down, bat resting up along the arm
-	  Stance   - torso wound back, hands up near the shoulder, bat up behind the head
+	  Stance   - torso wound back, hands up near the right shoulder, bat up behind the head
 	  Contact  - torso square to the plate, arms out, bat flat across the plate (this is where it meets the ball)
 	  Follow   - torso turned through toward the field, bat wrapped around
-	Everyone's client animates everyone's batter locally (from server events).
-	R6 characters only get the bat movement.
 
 	TUNING: the POSES numbers are degrees (except grip).
 	  yaw        = torso twist (negative = wound back toward the catcher, positive = turned toward the field)
@@ -20,10 +23,11 @@
 	  leftArms / leftInward = the same for the left arm
 	  grip       = -1 bat resting up along the forearm (idle), 0 bat up over the shoulder (stance),
 	               1 bat continuing the line of the arms (swing)
-	The numbers were checked with a model of the default R15 rig: in Stance the hands are ~0.7 studs apart,
-	at Contact ~0.35 studs apart with the sweet spot at Worlds.ContactOffset.
+	Checked against a model of the default R15 rig: Stance hands ~0.7 studs apart, Contact hands ~0.35 studs
+	apart with the bat's sweet spot at Worlds.ContactOffset.
 ]]
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -48,12 +52,170 @@ local FOLLOW_TIME = 0.12 -- contact -> follow-through
 local FOLLOW_HOLD = 0.4
 local RETURN_TIME = 0.45
 
+----------------------------------------------------------------------
+-- Joints
+----------------------------------------------------------------------
+
+-- A joint we rotate. `frame` = orientation of the joint relative to its first part (C0 / Attachment0),
+-- `rotation(pose)` = the extra rotation we want, expressed in that first part's space.
+type JointInfo = {
+	joint: Instance, -- Motor6D or AnimationConstraint
+	frame: CFrame,
+	rotation: (Pose) -> CFrame,
+	lastWritten: CFrame?,
+	lastBase: CFrame?,
+}
+
 type State = {
 	pose: Pose,
-	originals: { [Motor6D]: CFrame },
 	token: number,
+	joints: { JointInfo }?,
 }
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
+local active: { [Model]: boolean } = {}
+local loggedRig = false
+
+local function findJoint(character: Model, name: string): (Instance?, CFrame?)
+	for _, d in character:GetDescendants() do
+		if d.Name == name then
+			if d:IsA("Motor6D") then
+				return d, d.C0.Rotation
+			elseif d:IsA("AnimationConstraint") then
+				local a0 = d.Attachment0
+				return d, if a0 then a0.CFrame.Rotation else CFrame.identity
+			end
+		end
+	end
+	return nil, nil
+end
+
+local function armRotation(isRight: boolean): (Pose) -> CFrame
+	return function(pose: Pose)
+		local raise = if isRight then pose.arms else pose.leftArms
+		local inward = if isRight then pose.inward else -pose.leftInward
+		-- Raise the arm forward first (X), then angle it toward the middle (Y), so the hands meet.
+		return CFrame.Angles(0, math.rad(inward), 0) * CFrame.Angles(math.rad(raise), 0, 0)
+	end
+end
+
+local function twistRotation(pose: Pose): CFrame
+	return CFrame.Angles(0, math.rad(pose.yaw), 0)
+end
+
+local function collectJoints(character: Model): { JointInfo }
+	local list: { JointInfo } = {}
+	local function add(name: string, rotation: (Pose) -> CFrame)
+		local joint, frame = findJoint(character, name)
+		if joint and frame then
+			table.insert(list, { joint = joint, frame = frame, rotation = rotation })
+		end
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local isR6 = humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
+	if isR6 then
+		add("RootJoint", twistRotation)
+		add("Right Shoulder", armRotation(true))
+		add("Left Shoulder", armRotation(false))
+	else
+		add("Waist", twistRotation)
+		add("RightShoulder", armRotation(true))
+		add("LeftShoulder", armRotation(false))
+	end
+
+	if not loggedRig and character == (Players.LocalPlayer.Character :: Model?) then
+		loggedRig = true
+		local names = {}
+		for _, info in list do
+			table.insert(names, info.joint.Name .. " (" .. info.joint.ClassName .. ")")
+		end
+		print(
+			("[BatterAnimator] Rig: %s, joints found: %s"):format(
+				if isR6 then "R6" else "R15",
+				if #names > 0 then table.concat(names, ", ") else "NONE - batter can't be animated!"
+			)
+		)
+	end
+	return list
+end
+
+local function getState(character: Model): State
+	local state = states[character]
+	if not state then
+		state = { pose = table.clone(POSES.Idle), token = 0, joints = nil }
+		states[character] = state
+	end
+	return state
+end
+
+local function isIdle(pose: Pose): boolean
+	return math.abs(pose.yaw) < 0.01 and math.abs(pose.arms) < 0.01 and math.abs(pose.leftArms) < 0.01
+end
+
+-- Runs every frame after Roblox's animations: adds our rotations on top of the animated joints.
+local function applyJoints()
+	for character in active do
+		local state = states[character]
+		if not state or not character.Parent then
+			active[character] = nil
+			continue
+		end
+		if not state.joints then
+			state.joints = collectJoints(character)
+		end
+		local idle = isIdle(state.pose)
+		for _, info in state.joints :: { JointInfo } do
+			local joint = info.joint :: any
+			local ok = pcall(function()
+				local current: CFrame = joint.Transform
+				-- If nothing animated this joint since our last write, reuse the clean value (don't stack rotations).
+				local base = if info.lastWritten and current == info.lastWritten then info.lastBase else current
+				if idle then
+					joint.Transform = base
+					info.lastWritten = nil
+					info.lastBase = nil
+				else
+					local extra = info.frame:Inverse() * info.rotation(state.pose) * info.frame
+					local written = extra * (base :: CFrame)
+					joint.Transform = written
+					info.lastWritten = written
+					info.lastBase = base
+				end
+			end)
+			if not ok then
+				info.lastWritten = nil
+			end
+		end
+		if idle then
+			active[character] = nil
+		end
+	end
+end
+
+-- The bat grip isn't animated by Roblox, so we set its C0 directly.
+local function applyGrip(character: Model, pose: Pose)
+	local bat = character:FindFirstChild("BatModel")
+	local grip = bat and bat:FindFirstChild("BatGrip", true)
+	if grip and grip:IsA("Motor6D") then
+		local offset = grip:GetAttribute("HandOffset")
+		local hand = CFrame.new(if typeof(offset) == "Vector3" then offset else Skins.HAND_OFFSET_R15)
+		local g = math.clamp(pose.grip, -1, 1)
+		local rotation = if g < 0
+			then Skins.GRIP_STANCE:Lerp(Skins.GRIP_IDLE, -g)
+			else Skins.GRIP_STANCE:Lerp(Skins.GRIP_SWING, g)
+		grip.C0 = hand * rotation
+	end
+end
+
+local function setPose(character: Model, pose: Pose)
+	local state = getState(character)
+	state.pose = pose
+	active[character] = true
+	applyGrip(character, pose)
+end
+
+----------------------------------------------------------------------
+-- Animation
+----------------------------------------------------------------------
 
 local function lerpPose(a: Pose, b: Pose, t: number): Pose
 	return {
@@ -66,61 +228,6 @@ local function lerpPose(a: Pose, b: Pose, t: number): Pose
 	}
 end
 
-local function findJoint(character: Model, partName: string, jointName: string): Motor6D?
-	local p = character:FindFirstChild(partName)
-	local joint = p and p:FindFirstChild(jointName)
-	if joint and joint:IsA("Motor6D") then
-		return joint
-	end
-	return nil
-end
-
-local function getState(character: Model): State
-	local state = states[character]
-	if not state then
-		state = { pose = table.clone(POSES.Idle), originals = {}, token = 0 }
-		states[character] = state
-	end
-	return state
-end
-
-local function original(state: State, joint: Motor6D): CFrame
-	local c0 = state.originals[joint]
-	if not c0 then
-		c0 = joint.C0
-		state.originals[joint] = c0
-	end
-	return c0
-end
-
-local function apply(character: Model, pose: Pose)
-	local state = getState(character)
-	state.pose = pose
-
-	local waist = findJoint(character, "UpperTorso", "Waist")
-	if waist then
-		waist.C0 = original(state, waist) * CFrame.Angles(0, math.rad(pose.yaw), 0)
-	end
-	for _, name in { "Right", "Left" } do
-		local shoulder = findJoint(character, name .. "UpperArm", name .. "Shoulder")
-		if shoulder then
-			-- First raise the arm forward (X), then angle it toward the middle (Y), so the hands meet.
-			local isRight = name == "Right"
-			local raise = if isRight then pose.arms else pose.leftArms
-			local inward = math.rad(if isRight then pose.inward else -pose.leftInward)
-			shoulder.C0 = original(state, shoulder) * CFrame.Angles(0, inward, 0) * CFrame.Angles(math.rad(raise), 0, 0)
-		end
-	end
-	local bat = character:FindFirstChild("BatModel")
-	local grip = bat and bat:FindFirstChild("BatGrip", true)
-	if grip and grip:IsA("Motor6D") then
-		local g = math.clamp(pose.grip, -1, 1)
-		grip.C0 = if g < 0
-			then Skins.GRIP_STANCE:Lerp(Skins.GRIP_IDLE, -g)
-			else Skins.GRIP_STANCE:Lerp(Skins.GRIP_SWING, g)
-	end
-end
-
 -- Animates from the current pose to `target` over `duration` seconds. Returns false if interrupted.
 local function animateTo(character: Model, target: Pose, duration: number, easing: ((number) -> number)?): boolean
 	local state = getState(character)
@@ -129,14 +236,14 @@ local function animateTo(character: Model, target: Pose, duration: number, easin
 	local from = table.clone(state.pose)
 	local elapsed = 0
 	while elapsed < duration do
-		elapsed += RunService.RenderStepped:Wait()
+		elapsed += RunService.Heartbeat:Wait()
 		if state.token ~= token or not character.Parent then
 			return false
 		end
 		local t = math.min(elapsed / duration, 1)
-		apply(character, lerpPose(from, target, if easing then easing(t) else t))
+		setPose(character, lerpPose(from, target, if easing then easing(t) else t))
 	end
-	apply(character, target)
+	setPose(character, target)
 	return true
 end
 
@@ -223,5 +330,8 @@ function BatterAnimator.GetSweetSpot(character: Model?): Vector3?
 	end
 	return nil
 end
+
+-- PreSimulation runs after Roblox has applied this frame's animations, so our rotations go on top.
+RunService.PreSimulation:Connect(applyJoints)
 
 return BatterAnimator
