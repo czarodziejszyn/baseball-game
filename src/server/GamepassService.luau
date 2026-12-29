@@ -53,9 +53,9 @@ function GamepassService.GetOwned(player: Player): { [string]: boolean }
 	return table.clone(owned[player] or {})
 end
 
--- Studio-only helper so you can test every pass without creating them.
+-- Test helper (Studio / test mode) so you can test every pass without buying them.
 function GamepassService.DebugToggle(player: Player, key: string)
-	if not RunService:IsStudio() or not Config.GamePasses[key] then
+	if not Config.TestToolsEnabled() or not Config.GamePasses[key] then
 		return
 	end
 	local set = owned[player]

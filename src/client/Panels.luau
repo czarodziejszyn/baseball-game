@@ -490,7 +490,17 @@ defs.Store = {
 				local pass = Config.GamePasses[key]
 				local owned = s.Passes[key] == true
 				local frame = row(list, i, if owned then T.Green else T.Accent, pass.Name, pass.Description)
-				if owned then
+				if s.TestMode then
+					-- Test mode: passes are free and can be switched on/off
+					rowButton(
+						frame,
+						if owned then "ON (test)" else "OFF (test)",
+						if owned then T.Green else T.Grey,
+						function()
+							ClientState.Action("DebugTogglePass", key)
+						end
+					)
+				elseif owned then
 					rowButton(frame, "OWNED", T.Grey)
 				else
 					rowButton(frame, "R$ " .. pass.PriceHint, T.Green, function()
@@ -504,7 +514,7 @@ defs.Store = {
 						MarketplaceService:PromptGamePassPurchase(player, pass.Id)
 					end)
 				end
-				if s.IsStudio then
+				if s.TestTools and not s.TestMode then
 					UI.button({
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -156, 0.5, 0),
@@ -518,8 +528,14 @@ defs.Store = {
 				end
 			end
 
-			if s.IsStudio then
-				local frame = row(list, 100, T.Grey, "Studio testing", "Only visible in Roblox Studio")
+			if s.TestTools then
+				local frame = row(
+					list,
+					100,
+					T.Grey,
+					"Test tools",
+					if s.TestMode then "Test mode is ON (Config.TestMode)" else "Only visible in Roblox Studio"
+				)
 				for j, amount in { 1e6, 1e9 } do
 					UI.button({
 						AnchorPoint = Vector2.new(1, 0.5),

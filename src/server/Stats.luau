@@ -109,6 +109,8 @@ function Stats.BuildSnapshot(player: Player)
 		CashMultiplier = Stats.GetCashMultiplier(player),
 		BarSpeed = Stats.GetBarSpeedMultiplier(player),
 		IsStudio = RunService:IsStudio(),
+		TestMode = Config.TestMode,
+		TestTools = Config.TestToolsEnabled(),
 	}
 end
 

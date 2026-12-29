@@ -3,7 +3,24 @@
 	All the tuning numbers for the game live here so you can balance without touching logic.
 ]]
 
+local RunService = game:GetService("RunService")
+
 local Config = {}
+
+--[[
+	TEST MODE - for testing only. !!! Set to false before releasing the game !!!
+	When true:
+	  - every bat, ball and world unlock costs $0 (you still have to hit past the wall to unlock a world)
+	  - gamepasses in the Store can be switched on/off for free
+	  - the Store has "+$1M / +$1B" cash buttons
+	This also works in a published game (so friends can test with you), unlike the Studio-only tools.
+]]
+Config.TestMode = true
+
+-- Test tools (free gamepass toggles, cash buttons) are available in test mode and always in Studio.
+function Config.TestToolsEnabled(): boolean
+	return Config.TestMode or RunService:IsStudio()
+end
 
 -- Name of the DataStore. Change the version suffix to wipe everyone's data during testing.
 Config.DataStoreName = "BaseballSim_PlayerData_v1"

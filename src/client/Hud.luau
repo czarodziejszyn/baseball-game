@@ -119,7 +119,18 @@ function Hud.Start()
 		ClientState.Action("SetAutoSwing", not s.AutoSwing)
 	end)
 
+	local testBadge = UI.label({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -10, 1, -10),
+		Size = UDim2.fromOffset(190, 26),
+		Text = "TEST MODE: everything free",
+		TextColor3 = Color3.fromRGB(255, 120, 120),
+		Visible = false,
+		Parent = gui,
+	}, { UI.textStroke(2) })
+
 	ClientState.OnChanged(function(s)
+		testBadge.Visible = s.TestMode == true
 		updateCash()
 		incomeLabel.Text = "+" .. Format.Cash(s.Income) .. "/s"
 		local world = Worlds.ById[s.CurrentWorld]

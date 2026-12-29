@@ -4,7 +4,6 @@
 ]]
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 
 local Shared = game.ReplicatedStorage.Shared
 local Config = require(Shared.Config)
@@ -20,6 +19,10 @@ local WorldService = require(script.WorldService)
 local SwingService = require(script.SwingService)
 local IncomeService = require(script.IncomeService)
 local MapBuilder = require(script.MapBuilder)
+
+if Config.TestMode then
+	warn("[BaseballSim] TEST MODE is ON: everything is free. Set Config.TestMode = false before releasing!")
+end
 
 MapBuilder.Build()
 DataService.Start()
@@ -148,17 +151,17 @@ function Actions.ReturnToPlate(player)
 	return true
 end
 
--- Studio-only testing helpers
+-- Testing helpers (only in Studio or with Config.TestMode on)
 function Actions.DebugCash(_player, data, amount)
-	if not RunService:IsStudio() then
-		return false, "Studio only"
+	if not Config.TestToolsEnabled() then
+		return false, "Test tools are off"
 	end
 	data.Cash += math.clamp(num(amount) or 0, 0, 1e15)
 	return true
 end
 function Actions.DebugTogglePass(player, _data, key)
-	if not RunService:IsStudio() or not Config.GamePasses[str(key) or ""] then
-		return false, "Studio only"
+	if not Config.TestToolsEnabled() or not Config.GamePasses[str(key) or ""] then
+		return false, "Test tools are off"
 	end
 	GamepassService.DebugToggle(player, key)
 	return true

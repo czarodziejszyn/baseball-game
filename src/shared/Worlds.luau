@@ -221,6 +221,19 @@ for _, world in Worlds.List do
 	end
 end
 
+-- Test mode: everything costs $0 (see Config.TestMode).
+if Config.TestMode then
+	for _, world in Worlds.List do
+		world.UnlockCash = 0
+		for _, item in world.Bats do
+			item.Price = 0
+		end
+		for _, item in world.Balls do
+			item.Price = 0
+		end
+	end
+end
+
 Worlds.StartingBat = "w1_twig"
 Worlds.StartingBall = "w1_baseball"
 
