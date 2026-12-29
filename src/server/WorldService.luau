@@ -8,6 +8,7 @@ local Worlds = require(Shared.Worlds)
 local Skins = require(Shared.Skins)
 
 local DataService = require(script.Parent.DataService)
+local GamepassService = require(script.Parent.GamepassService)
 
 local WorldService = {}
 
@@ -96,6 +97,77 @@ function WorldService.UpdateBat(player: Player)
 	grip.C1 = handle.CFrame:Inverse() * CFrame.new(Skins.GRIP_X, 0, 0)
 	grip.Parent = handle
 	bat.Parent = character
+end
+
+-- Batting gloves on both hands if the player owns a gloves gamepass.
+local GLOVE_LOOKS = {
+	GlovesII = { Color = Color3.fromRGB(25, 25, 30), Accent = Color3.fromRGB(255, 200, 40) }, -- Pro: black + gold
+	GlovesI = { Color = Color3.fromRGB(245, 245, 240), Accent = Color3.fromRGB(200, 30, 30) }, -- white + red
+}
+
+function WorldService.UpdateGloves(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local look = nil
+	local lookName = ""
+	if GamepassService.Owns(player, "GlovesII") then
+		look, lookName = GLOVE_LOOKS.GlovesII, "GlovesII"
+	elseif GamepassService.Owns(player, "GlovesI") then
+		look, lookName = GLOVE_LOOKS.GlovesI, "GlovesI"
+	end
+
+	local existing = character:FindFirstChild("BattingGloves")
+	if existing and existing:GetAttribute("Look") == lookName then
+		return
+	end
+	if existing then
+		existing:Destroy()
+	end
+	if not look then
+		return
+	end
+
+	local folder = Instance.new("Model")
+	folder.Name = "BattingGloves"
+	folder:SetAttribute("Look", lookName)
+	for _, handName in { "RightHand", "LeftHand", "Right Arm", "Left Arm" } do
+		local hand = character:FindFirstChild(handName) :: BasePart?
+		if hand then
+			local isR6 = handName:find(" ") ~= nil
+			local offset = if isR6 then CFrame.new(0, -0.75, 0) else CFrame.new()
+			local size = if isR6 then Vector3.new(1.08, 0.55, 1.08) else hand.Size + Vector3.new(0.12, 0.1, 0.12)
+			local glove = Instance.new("Part")
+			glove.Name = "Glove"
+			glove.Size = size
+			glove.Color = look.Color
+			glove.Material = Enum.Material.Leather
+			glove.CanCollide = false
+			glove.CanQuery = false
+			glove.CanTouch = false
+			glove.Massless = true
+			glove.CFrame = hand.CFrame * offset
+			local strap = Instance.new("Part")
+			strap.Name = "Strap"
+			strap.Size = Vector3.new(size.X + 0.04, size.Y * 0.3, size.Z + 0.04)
+			strap.Color = look.Accent
+			strap.Material = Enum.Material.SmoothPlastic
+			strap.CanCollide = false
+			strap.CanQuery = false
+			strap.CanTouch = false
+			strap.Massless = true
+			strap.CFrame = glove.CFrame * CFrame.new(0, size.Y * 0.35, 0)
+			for _, p in { glove, strap } do
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hand
+				weld.Part1 = p
+				weld.Parent = p
+				p.Parent = folder
+			end
+		end
+	end
+	folder.Parent = character
 end
 
 return WorldService

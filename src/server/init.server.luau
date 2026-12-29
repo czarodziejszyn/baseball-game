@@ -33,6 +33,7 @@ IncomeService.Start()
 GamepassService.OnChanged(function(player)
 	if DataService.Get(player) then
 		Stats.Sync(player)
+		WorldService.UpdateGloves(player)
 	end
 end)
 
@@ -48,6 +49,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	task.wait() -- let the default spawn finish first
 	WorldService.TeleportToPlate(player)
 	WorldService.UpdateBat(player)
+	WorldService.UpdateGloves(player)
 end
 
 local function onPlayerAdded(player: Player)

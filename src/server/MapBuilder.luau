@@ -107,6 +107,64 @@ local function markerDistances(maxFeet: number): { number }
 	return list
 end
 
+-- A pitching machine whose barrel mouth is at `mouth`, aimed at `target`.
+local function buildPitchingMachine(parent: Instance, mouth: Vector3, target: Vector3, accent: Color3)
+	local machine = Instance.new("Model")
+	machine.Name = "PitchingMachine"
+	machine.Parent = parent
+	local flat = Vector3.new(target.X, mouth.Y, target.Z)
+	local facing = CFrame.lookAt(mouth, flat) -- -Z of this frame points at the plate
+	local dark = Color3.fromRGB(45, 48, 58)
+
+	-- Legs / stand down to the ground
+	local standHeight = mouth.Y - 0.6
+	part({
+		Name = "Stand",
+		Size = Vector3.new(0.5, standHeight, 0.5),
+		CFrame = CFrame.new(mouth.X, standHeight / 2, mouth.Z + 1.2),
+		Color = dark,
+		Material = Enum.Material.Metal,
+		Parent = machine,
+	})
+	part({
+		Name = "Base",
+		Size = Vector3.new(2.4, 0.4, 2.4),
+		CFrame = CFrame.new(mouth.X, 0.2, mouth.Z + 1.2),
+		Color = dark,
+		Material = Enum.Material.Metal,
+		Parent = machine,
+	})
+	-- Body with the two throwing wheels
+	part({
+		Name = "Body",
+		Size = Vector3.new(1.8, 1.4, 1.6),
+		CFrame = facing * CFrame.new(0, 0, 1.6),
+		Color = accent,
+		Parent = machine,
+	})
+	for _, side in { -1, 1 } do
+		local wheel = part({
+			Name = "Wheel",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.35, 1.5, 1.5),
+			CFrame = facing * CFrame.new(side * 1.05, 0, 1.4),
+			Color = Color3.fromRGB(25, 25, 25),
+			Parent = machine,
+		})
+		wheel.Material = Enum.Material.Rubber
+	end
+	-- Barrel (cylinders are along X, so turn it to point along the throw direction)
+	part({
+		Name = "Barrel",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.4, 0.6, 0.6),
+		CFrame = facing * CFrame.new(0, 0, 0.6) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(200, 200, 210),
+		Material = Enum.Material.Metal,
+		Parent = machine,
+	})
+end
+
 local function buildWorld(root: Instance, world: Worlds.WorldDef)
 	local model = Instance.new("Model")
 	model.Name = world.Id .. "_" .. world.Name
@@ -127,14 +185,17 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		Parent = model,
 	})
 	for lane = 1, Worlds.LaneCount do
-		local cf = Worlds.GetBattingCFrame(world.Id, lane)
+		local batter = Worlds.GetBattingCFrame(world.Id, lane).Position
+		local contact = batter + Worlds.ContactOffset
+		-- Home plate under the spot where the ball is hit
 		part({
 			Name = "Plate" .. lane,
-			Size = Vector3.new(3, 0.2, 3),
-			CFrame = CFrame.new(cf.Position.X, 0.1, cf.Position.Z + 2),
+			Size = Vector3.new(2.6, 0.2, 2.6),
+			CFrame = CFrame.new(contact.X, 0.1, contact.Z),
 			Color = Color3.new(1, 1, 1),
 			Parent = model,
 		})
+		buildPitchingMachine(model, contact + Worlds.PitchOffset, contact, world.Theme.Wall)
 	end
 	sign(
 		model,

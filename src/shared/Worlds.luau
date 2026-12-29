@@ -26,7 +26,7 @@ Worlds.FieldWidth = 150
 Worlds.MinLandZ = 4 -- even the weakest hit lands at least this far in front of the plate
 Worlds.WallHeight = 24
 Worlds.LaneCount = 8
-Worlds.LaneSpacing = 9
+Worlds.LaneSpacing = 12
 
 export type Zone = { Min: number, Odds: { [string]: number } }
 export type BatDef = { Id: string, Name: string, Power: number, Price: number, Color: Color3, World: number }
@@ -292,33 +292,60 @@ function Worlds.StudsToFeet(studs: number): number
 	return a * (math.exp(math.max(studs, 0) / (Worlds.StudsPerFootNear * a)) - 1)
 end
 
--- Where the bat meets the ball, relative to the batting position (the batter faces +Z).
-Worlds.ContactOffset = Vector3.new(0, 1.2, 4.5)
+--[[
+	Batting layout (world space, relative to the batting position = where the batter's root part stands).
+	The batter stands side-on like a real hitter: facing -X, left shoulder toward the pitching machine (+Z),
+	and hits the ball out toward the field (+Z).
+]]
+-- Where the bat's sweet spot is in the Contact pose (computed from the R15 rig; see BatterAnimator).
+Worlds.ContactOffset = Vector3.new(-3.45, -0.66, 1.74)
+Worlds.PitchOffset = Vector3.new(0, 0.4, 20) -- pitching machine mouth, relative to the contact point
 
--- Seconds the ball is in the air for a landing at Z = landZ (studs from the plate).
+-- Seconds the ball is in the air (at full speed) for a landing at Z = landZ (studs from the plate).
 function Worlds.GetFlightDuration(landZ: number): number
-	local distanceStuds = landZ - (Worlds.ContactOffset.Z - 2)
+	local distanceStuds = landZ - Worlds.ContactOffset.Z
 	return math.clamp(0.8 + distanceStuds / 550, 0.8, 4.5)
 end
 
 -- Timeline of one hit, shared by server (blocks the next swing) and client (animations, reveals).
--- Returns: seconds until contact, seconds until landing, seconds until the next swing is allowed.
+-- Returns: seconds until the ball leaves the bat, until it lands, and until the next swing is allowed.
 function Worlds.GetHitTimeline(landZ: number, perfect: boolean): (number, number, number)
 	local s = Config.Swing
-	local contact = s.ContactDelay + (if perfect then s.PerfectHitStop else 0)
-	local landing = contact + Worlds.GetFlightDuration(landZ)
-	return contact, landing, landing + s.AfterLandingPause
+	local launch = s.ContactDelay + (if perfect then s.PerfectHitStop else 0)
+	-- The first LaunchSlowMo seconds only cover SlowMoFactor of that time's worth of flight.
+	local landing = launch + Worlds.GetFlightDuration(landZ) + s.LaunchSlowMo * (1 - s.SlowMoFactor)
+	return launch, landing, landing + s.AfterLandingPause
+end
+
+-- How far along the pitch (0..1) the ball is `t` seconds after it was thrown (normal speed, then slow motion).
+function Worlds.PitchProgress(t: number): number
+	local s = Config.Swing
+	local total, slowStart, f = s.ContactDelay, s.SlowMoStart, s.SlowMoFactor
+	local speed = 1 / (slowStart + f * (total - slowStart))
+	if t < slowStart then
+		return math.max(t, 0) * speed
+	end
+	return math.min(slowStart * speed + (t - slowStart) * speed * f, 1)
+end
+
+-- Flight time (at full speed) covered `t` real seconds after launch (slow motion at first).
+function Worlds.FlightTime(t: number): number
+	local s = Config.Swing
+	if t < s.LaunchSlowMo then
+		return t * s.SlowMoFactor
+	end
+	return s.LaunchSlowMo * s.SlowMoFactor + (t - s.LaunchSlowMo)
 end
 
 function Worlds.GetOrigin(worldId: number): Vector3
 	return Vector3.new((worldId - 1) * Worlds.WorldSpacing, 0, 0)
 end
 
--- Where a player in `lane` stands to bat (facing +Z, toward the field).
+-- Where a player in `lane` stands to bat: side-on, facing -X (left shoulder toward the pitch).
 function Worlds.GetBattingCFrame(worldId: number, lane: number): CFrame
-	local x = (lane - (Worlds.LaneCount + 1) / 2) * Worlds.LaneSpacing
+	local x = (lane - (Worlds.LaneCount + 1) / 2) * Worlds.LaneSpacing + 2
 	local pos = Worlds.GetOrigin(worldId) + Vector3.new(x, 3, -2)
-	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+	return CFrame.lookAt(pos, pos + Vector3.new(-1, 0, 0))
 end
 
 return Worlds

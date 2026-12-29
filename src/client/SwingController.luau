@@ -27,6 +27,7 @@ local ClientState = require(script.Parent.ClientState)
 local PetReveal = require(script.Parent.PetReveal)
 local RecordBanner = require(script.Parent.RecordBanner)
 local BatterAnimator = require(script.Parent.BatterAnimator)
+local BallRenderer = require(script.Parent.BallRenderer)
 
 local SwingController = {}
 
@@ -342,6 +343,7 @@ local function finishSwing()
 	if type(result) ~= "table" or result.Error then
 		Notifications.Show(if type(result) == "table" then result.Error else "Swing failed", "Error")
 		BatterAnimator.Reset(player.Character)
+		BallRenderer.EndBattingCamera()
 	else
 		-- Show the server's verdict on the UI (should match what the player saw).
 		powerFill.Size = UDim2.fromScale(1, result.Power)
@@ -401,6 +403,7 @@ local function render()
 	if t > Config.Swing.MaxSwingDuration - 1 then
 		Notifications.Show("Swing timed out", "Error")
 		BatterAnimator.Reset(player.Character)
+		BallRenderer.EndBattingCamera()
 		container.Visible = false
 		endSwing()
 		return

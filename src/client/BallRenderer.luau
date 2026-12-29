@@ -197,37 +197,98 @@ end
 
 ----------------------------------------------------------------------
 -- Camera
+-- One camera controller with two modes:
+--   "batting": TV-style side view while you bat (stance, pitch, slow-motion contact)
+--   "follow":  chases your ball down the field
 ----------------------------------------------------------------------
 
-local function followBall(ball: BasePart, token: number)
-	local camera = workspace.CurrentCamera
-	camera.CameraType = Enum.CameraType.Scriptable
-	local connection
-	local elapsed = 0
-	connection = RunService.RenderStepped:Connect(function(dt)
-		if cameraToken ~= token or not ball.Parent then
-			connection:Disconnect()
-			return
-		end
-		elapsed += dt
-		local target = ball.Position
-		local desired = CFrame.lookAt(target + Vector3.new(14, 8, -26), target)
-		-- Smooth blend at the start, then locks on tightly (long hits are fast, a loose camera falls behind).
-		local sharpness = 8 + elapsed * 60
-		local cf = camera.CFrame:Lerp(desired, 1 - math.exp(-dt * sharpness))
-		local shakeLeft = shakeUntil - os.clock()
-		if shakeLeft > 0 then
-			local strength = 0.6 * shakeLeft / SHAKE_TIME
-			cf *= CFrame.new((math.random() - 0.5) * strength, (math.random() - 0.5) * strength, 0)
-		end
-		camera.CFrame = cf
-	end)
+--[[
+	TV camera TUNING. Offsets are in the batter's own frame, measured from the contact point:
+	  X = to the batter's right (toward the catcher), Y = up, Z = behind the batter (negative = in front of them).
+	The camera looks at the contact point, so that spot is in the middle of the screen and the batter is off to the side.
+]]
+local TV_CAMERA_OFFSET = Vector3.new(7, 1.6, -11)
+local TV_LOOK_OFFSET = Vector3.new(0, -0.2, 0)
+local TV_FOV = 48
+local SLOWMO_FOV = 34 -- zooms in during the slow motion
+
+local camMode: "none" | "batting" | "follow" = "none"
+local camBattingOrigin: Vector3? = nil
+local camBall: BasePart? = nil
+local camFov = TV_FOV
+local defaultFov = 70
+local camConnection: RBXScriptConnection? = nil
+
+local function battingCameraCFrame(origin: Vector3): CFrame
+	local batter = CFrame.lookAt(origin, origin + Vector3.new(-1, 0, 0)) -- same facing as the server uses
+	local contact = origin + Worlds.ContactOffset
+	local position = contact + batter:VectorToWorldSpace(TV_CAMERA_OFFSET)
+	return CFrame.lookAt(position, contact + TV_LOOK_OFFSET)
 end
 
-local function restoreCamera(token: number)
-	if cameraToken == token then
-		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+local function cameraStep(dt: number)
+	local camera = workspace.CurrentCamera
+	local desired: CFrame? = nil
+	local sharpness = 6
+	if camMode == "batting" and camBattingOrigin then
+		desired = battingCameraCFrame(camBattingOrigin)
+	elseif camMode == "follow" and camBall and camBall.Parent then
+		local target = camBall.Position
+		desired = CFrame.lookAt(target + Vector3.new(14, 8, -26), target)
+		sharpness = 30 -- long hits are fast; a loose camera would fall behind
 	end
+	if not desired then
+		return
+	end
+	local cf = camera.CFrame:Lerp(desired, 1 - math.exp(-dt * sharpness))
+	local shakeLeft = shakeUntil - os.clock()
+	if shakeLeft > 0 then
+		local strength = 0.5 * shakeLeft / SHAKE_TIME
+		cf *= CFrame.new((math.random() - 0.5) * strength, (math.random() - 0.5) * strength, 0)
+	end
+	camera.CFrame = cf
+	camera.FieldOfView += (camFov - camera.FieldOfView) * (1 - math.exp(-dt * 6))
+end
+
+local function setCameraMode(mode: "none" | "batting" | "follow")
+	local camera = workspace.CurrentCamera
+	if mode == camMode then
+		return
+	end
+	if camMode == "none" then
+		defaultFov = camera.FieldOfView
+	end
+	camMode = mode
+	if mode == "none" then
+		if camConnection then
+			camConnection:Disconnect()
+			camConnection = nil
+		end
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = defaultFov
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	if not camConnection then
+		camConnection = RunService.RenderStepped:Connect(cameraStep)
+	end
+end
+
+-- TV camera on: called when you step up to bat (your own manual swings).
+function BallRenderer.BeginBattingCamera(origin: Vector3)
+	if not BallRenderer.FollowCamera then
+		return
+	end
+	cameraToken += 1
+	camBattingOrigin = origin
+	camFov = TV_FOV
+	setCameraMode("batting")
+end
+
+-- Back to the normal camera (e.g. swing cancelled).
+function BallRenderer.EndBattingCamera()
+	cameraToken += 1
+	setCameraMode("none")
 end
 
 ----------------------------------------------------------------------
@@ -251,9 +312,13 @@ local function buildBall(ballId: string): (Model, BasePart)
 	trail.Lifetime = 0.6
 	trail.Color = ColorSequence.new(core:GetAttribute("TrailColor") or core.Color)
 	trail.Transparency = NumberSequence.new(0.2, 1)
-	trail.Enabled = false -- only during the flight, not the toss
 	trail.Parent = core
 	return model, core
+end
+
+local function smoothstep(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
 end
 
 local function onBallHit(hitter: Player, info)
@@ -261,77 +326,97 @@ local function onBallHit(hitter: Player, info)
 		return
 	end
 	local isMine = hitter == player
+	local isMyManualHit = isMine and info.Manual == true
 	local perfect = info.Perfect == true
 	local s = Config.Swing
 	local contactAt = s.ContactDelay -- bat meets ball
-	local launchAt, landAt = Worlds.GetHitTimeline(info.LandZ, perfect) -- launch = after the perfect freeze
-	local flightTime = landAt - launchAt
+	local launchAt, landAt = Worlds.GetHitTimeline(info.LandZ, perfect) -- launch = after a PERFECT freeze
+	local flightDuration = landAt - launchAt - s.LaunchSlowMo * (1 - s.SlowMoFactor)
 
-	BatterAnimator.Swing(hitter.Character, contactAt)
+	local character = hitter.Character
+	BatterAnimator.Swing(character, contactAt)
 
-	-- Path: toss from low in front of the batter up to the contact point, then the flight.
-	local contactPoint = info.Origin + Worlds.ContactOffset
-	local tossStart = info.Origin + Vector3.new(0.8, -1.4, 2.6)
-	local land = Vector3.new(info.Origin.X, 0.6, info.LandZ)
-	local distanceStuds = land.Z - contactPoint.Z
-	local height = 6 + math.min(distanceStuds * 0.25, 300)
-	-- Balls that land past the end wall must fly over it, not through it.
-	local world = Worlds.ById[info.WorldId]
-	local wallZ = if world then Worlds.GetWallZ(world) else math.huge
-	if land.Z > wallZ and distanceStuds > 0 then
-		local a = math.clamp((wallZ - contactPoint.Z) / distanceStuds, 0.01, 0.99)
-		local needed = (Worlds.WallHeight + 4 - contactPoint.Y) / (4 * a * (1 - a))
-		height = math.max(height, needed)
-	end
+	-- The pitch: from the machine toward the planned contact point. During the slow-motion part
+	-- the ball is steered onto the bat's real sweet spot, so bat and ball always connect.
+	local plannedContact = info.Origin + Worlds.ContactOffset
+	local pitchStart = plannedContact + Worlds.PitchOffset
 
 	local model, ball = buildBall(info.BallId)
-	ball.CFrame = CFrame.new(tossStart)
+	ball.CFrame = CFrame.new(pitchStart)
 	model.Parent = folder
 	local trail = ball:FindFirstChildOfClass("Trail")
 
-	local showCounter = isMine and info.Manual
-	local token = 0
+	local token = cameraToken
 	local elapsed = 0
-	local hitDone = false
+	local contact: Vector3? = nil -- where the bat actually met the ball
+	local land, height, flightStart
 	local connection
 	connection = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
 
+		-- 1) Pitch
 		if elapsed < contactAt then
-			-- 1) Toss: rises above the contact point, then drops into it
-			local t = elapsed / contactAt
-			local position = tossStart:Lerp(contactPoint, t) + Vector3.new(0, 2.2 * math.sin(math.pi * t), 0)
-			ball.CFrame = CFrame.new(position) * CFrame.Angles(t * 6, t * 4, 0)
+			local progress = Worlds.PitchProgress(elapsed)
+			local position = pitchStart:Lerp(plannedContact, progress)
+				+ Vector3.new(0, 0.8 * math.sin(math.pi * progress), 0) -- slight arc
+			local slowT = (elapsed - s.SlowMoStart) / (contactAt - s.SlowMoStart)
+			if slowT > 0 then
+				local sweet = BatterAnimator.GetSweetSpot(character)
+				if sweet and (sweet - plannedContact).Magnitude < 8 then
+					-- Aim for where the bat will be: blend toward the sweet spot as contact nears
+					local aim = plannedContact:Lerp(sweet, smoothstep(slowT))
+					position = position + (aim - plannedContact) * smoothstep(slowT)
+				end
+				if isMyManualHit and camMode == "batting" and cameraToken == token then
+					camFov = SLOWMO_FOV
+				end
+			end
+			ball.CFrame = CFrame.new(position) * CFrame.Angles(elapsed * 20, 0, 0)
 			return
 		end
 
-		if not hitDone then
-			-- 2) Contact
-			hitDone = true
-			ball.CFrame = CFrame.new(contactPoint)
-			impactEffect(contactPoint, perfect, info.Label)
+		-- 2) Contact
+		if not contact then
+			contact = ball.Position
+			local c = contact :: Vector3
+			impactEffect(c, perfect, info.Label)
 			if isMine and perfect then
 				shakeUntil = os.clock() + SHAKE_TIME
 			end
-			if isMine and info.Manual and BallRenderer.FollowCamera then
-				cameraToken += 1
-				token = cameraToken
-				followBall(ball, token)
+			if trail then
+				trail.Enabled = false -- restart the trail for the flight
 			end
+			land = Vector3.new(c.X, 0.6, info.LandZ)
+			local distanceStuds = land.Z - c.Z
+			height = 6 + math.min(distanceStuds * 0.25, 300)
+			-- Balls that land past the end wall must fly over it, not through it.
+			local world = Worlds.ById[info.WorldId]
+			local wallZ = if world then Worlds.GetWallZ(world) else math.huge
+			if land.Z > wallZ and distanceStuds > 0 then
+				local a = math.clamp((wallZ - c.Z) / distanceStuds, 0.01, 0.99)
+				height = math.max(height, (Worlds.WallHeight + 4 - c.Y) / (4 * a * (1 - a)))
+			end
+			flightStart = c
 		end
-
 		if elapsed < launchAt then
 			return -- PERFECT freeze
 		end
 
-		-- 3) Flight
+		-- 3) Flight: slow motion off the bat, then full speed with the follow camera
 		if trail then
 			trail.Enabled = true
 		end
-		local alpha = math.min((elapsed - launchAt) / flightTime, 1)
-		local position = contactPoint:Lerp(land, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
+		local sinceLaunch = elapsed - launchAt
+		local alpha = math.min(Worlds.FlightTime(sinceLaunch) / flightDuration, 1)
+		local position = flightStart:Lerp(land, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
 		ball.CFrame = CFrame.new(position) * CFrame.Angles(elapsed * 12, elapsed * 7, 0)
-		if showCounter then
+
+		if isMyManualHit and cameraToken == token then
+			if sinceLaunch >= s.LaunchSlowMo and camMode == "batting" then
+				camBall = ball
+				camFov = defaultFov
+				setCameraMode("follow")
+			end
 			counterLabel.Visible = true
 			counterLabel.Text = Format.Distance(math.min(Worlds.StudsToFeet(position.Z), info.Distance))
 		end
@@ -339,7 +424,7 @@ local function onBallHit(hitter: Player, info)
 		if alpha >= 1 then
 			-- 4) Landing
 			connection:Disconnect()
-			if showCounter then
+			if isMyManualHit then
 				counterLabel.Visible = false
 			end
 			local text = if isMine
@@ -353,8 +438,9 @@ local function onBallHit(hitter: Player, info)
 			-- Linger a bit longer on a record so you can see the beam.
 			task.delay(if celebrate then 1.8 else 0.8, function()
 				model:Destroy()
-				if token ~= 0 then
-					restoreCamera(token)
+				if isMyManualHit and cameraToken == token and camBall == ball then
+					camBall = nil
+					setCameraMode("none")
 				end
 			end)
 		end
@@ -384,8 +470,11 @@ function BallRenderer.Start()
 	}, { UI.textStroke(3) })
 
 	Remotes.BallHit.OnClientEvent:Connect(onBallHit)
-	Remotes.SwingStance.OnClientEvent:Connect(function(hitter: Player)
+	Remotes.SwingStance.OnClientEvent:Connect(function(hitter: Player, origin: Vector3?)
 		BatterAnimator.Stance(hitter.Character)
+		if hitter == player and typeof(origin) == "Vector3" then
+			BallRenderer.BeginBattingCamera(origin)
+		end
 	end)
 end
 

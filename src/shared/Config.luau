@@ -122,10 +122,14 @@ Config.Swing = {
 	GlovesISpeed = 0.85,
 	GlovesIISpeed = 0.7,
 
-	-- Hit sequence timing (seconds): ball toss + swing until contact, and the freeze on a PERFECT hit.
-	-- The next swing is only possible after the ball has landed.
-	ContactDelay = 0.4,
-	PerfectHitStop = 0.12,
+	-- Hit sequence timing (seconds). The next swing is only possible after the ball has landed.
+	-- The pitching machine throws the ball; it flies at normal speed, then goes into slow motion
+	-- near the bat (SlowMoStart seconds into the pitch), gets hit, and leaves the bat in slow motion.
+	ContactDelay = 1.2, -- from the 3rd click until the bat meets the ball (= length of the pitch)
+	SlowMoStart = 0.6, -- seconds into the pitch when slow motion starts
+	SlowMoFactor = 0.25, -- slow motion speed (0.25 = 4x slower)
+	LaunchSlowMo = 0.4, -- real seconds the ball leaves the bat in slow motion before full speed
+	PerfectHitStop = 0.15, -- extra freeze at contact on a PERFECT hit
 	AfterLandingPause = 0.25,
 
 	-- Anti-exploit / flow

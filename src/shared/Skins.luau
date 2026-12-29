@@ -17,6 +17,9 @@ Skins.GRIP_X = 0.35
 -- Bat held in the hand (Motor6D C0 relative to the hand):
 -- Idle: bat up along the forearm, resting back near the shoulder.
 Skins.GRIP_IDLE = CFrame.new(0, -0.2, 0) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+-- Stance: bat pointing up and back over the shoulder (solved for the Stance pose in BatterAnimator).
+Skins.GRIP_STANCE =
+	CFrame.fromMatrix(Vector3.new(0, -0.2, 0), Vector3.new(0.1386, 0.9647, -0.2238), Vector3.new(-0.9898, 0.1422, 0))
 -- Swing: bat continues the direction of the arm (arms forward = bat forward).
 Skins.GRIP_SWING = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(-90))
 

@@ -157,7 +157,7 @@ local function onRequestSwing(player: Player)
 		PhaseH = rng:NextNumber(),
 	}
 	pending[player] = { Params = params, Started = now }
-	Remotes.SwingStance:FireAllClients(player)
+	Remotes.SwingStance:FireAllClients(player, WorldService.GetBattingCFrame(player).Position)
 	return params
 end
 
