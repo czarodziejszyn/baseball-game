@@ -3,12 +3,21 @@
 	Builds every world's field out of simple parts when the server starts, straight from the Worlds config.
 	That means: add a world / change zones in Worlds.luau and the map updates by itself.
 	Later you can replace this with hand-built maps - just keep the same positions (plate at the world origin, field toward +Z).
+
+	This file builds the gameplay parts (field, zones, markers, plates, walls). The look of each world comes from:
+	  Themes.luau     - everything around the field, per Theme.Style (Backyard / Sandlot / Stadium)
+	  Dispensers.luau - the ball machine design per Theme.Style
+	  Props.luau      - reusable building blocks (trees, houses, fences, cars...)
 ]]
 
 local Shared = game.ReplicatedStorage.Shared
 local Worlds = require(Shared.Worlds)
 local Pets = require(Shared.Pets)
 local Format = require(Shared.Format)
+
+local Props = require(script.Props)
+local Dispensers = require(script.Dispensers)
+local Themes = require(script.Themes)
 
 local MapBuilder = {}
 
@@ -107,62 +116,94 @@ local function markerDistances(maxFeet: number): { number }
 	return list
 end
 
--- A pitching machine whose barrel mouth is at `mouth`, aimed at `target`.
-local function buildPitchingMachine(parent: Instance, mouth: Vector3, target: Vector3, accent: Color3)
-	local machine = Instance.new("Model")
-	machine.Name = "PitchingMachine"
-	machine.Parent = parent
-	local flat = Vector3.new(target.X, mouth.Y, target.Z)
-	local facing = CFrame.lookAt(mouth, flat) -- -Z of this frame points at the plate
-	local dark = Color3.fromRGB(45, 48, 58)
-
-	-- Legs / stand down to the ground
-	local standHeight = mouth.Y - 0.6
+-- Home plate (pentagon, point toward the catcher at -Z), a dirt circle and chalk batter's box.
+local function buildPlate(parent: Instance, contact: Vector3, batter: Vector3, world: Worlds.WorldDef)
+	local style = world.Theme.Style
+	local white = Color3.fromRGB(250, 250, 248)
+	local groundY = Worlds.GetOrigin(world.Id).Y
+	-- Dirt circle around the plate (a worn grass patch in the backyard)
+	Props.disc(
+		parent,
+		Vector3.new(contact.X, groundY + 0.03, contact.Z - 1.5),
+		if style == "Backyard" then 7 else 11,
+		0.06,
+		{
+			Name = "PlateDirt",
+			Material = Enum.Material.Ground,
+			Color = if style == "Backyard" then Color3.fromRGB(120, 100, 70) else world.Theme.Dirt,
+			CanCollide = false,
+			CastShadow = false,
+		}
+	)
+	-- Pentagon = a rectangle (pitcher side) + a diamond whose lower half makes the point
 	part({
-		Name = "Stand",
-		Size = Vector3.new(0.5, standHeight, 0.5),
-		CFrame = CFrame.new(mouth.X, standHeight / 2, mouth.Z + 1.2),
-		Color = dark,
-		Material = Enum.Material.Metal,
-		Parent = machine,
+		Name = "Plate",
+		Size = Vector3.new(2.6, 0.12, 1.3),
+		CFrame = CFrame.new(contact.X, groundY + 0.06, contact.Z + 0.45),
+		Color = white,
+		Parent = parent,
 	})
 	part({
-		Name = "Base",
-		Size = Vector3.new(2.4, 0.4, 2.4),
-		CFrame = CFrame.new(mouth.X, 0.2, mouth.Z + 1.2),
-		Color = dark,
-		Material = Enum.Material.Metal,
-		Parent = machine,
+		Name = "PlatePoint",
+		Size = Vector3.new(1.84, 0.11, 1.84),
+		CFrame = CFrame.new(contact.X, groundY + 0.055, contact.Z - 0.2) * CFrame.Angles(0, math.rad(45), 0),
+		Color = white,
+		Parent = parent,
 	})
-	-- Body with the two throwing wheels
-	part({
-		Name = "Body",
-		Size = Vector3.new(1.8, 1.4, 1.6),
-		CFrame = facing * CFrame.new(0, 0, 1.6),
-		Color = accent,
-		Parent = machine,
-	})
-	for _, side in { -1, 1 } do
-		local wheel = part({
-			Name = "Wheel",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.35, 1.5, 1.5),
-			CFrame = facing * CFrame.new(side * 1.05, 0, 1.4),
-			Color = Color3.fromRGB(25, 25, 25),
-			Parent = machine,
-		})
-		wheel.Material = Enum.Material.Rubber
+	if style == "Backyard" then
+		return
 	end
-	-- Barrel (cylinders are along X, so turn it to point along the throw direction)
-	part({
-		Name = "Barrel",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1.4, 0.6, 0.6),
-		CFrame = facing * CFrame.new(0, 0, 0.6) * CFrame.Angles(0, math.rad(90), 0),
-		Color = Color3.fromRGB(200, 200, 210),
-		Material = Enum.Material.Metal,
-		Parent = machine,
+	-- Batter's box: chalk rectangle around the batter's feet
+	local cx, cz, w, d, t = batter.X + 0.3, batter.Z, 4.5, 7, 0.25
+	for _, line in
+		{
+			{ cx, cz - d / 2, w, t },
+			{ cx, cz + d / 2, w, t },
+			{ cx - w / 2, cz, t, d },
+			{ cx + w / 2, cz, t, d },
+		}
+	do
+		part({
+			Name = "BattersBox",
+			Size = Vector3.new(line[3], 0.04, line[4]),
+			CFrame = CFrame.new(line[1], groundY + 0.07, line[2]),
+			Color = white,
+			CanCollide = false,
+			Parent = parent,
+		})
+	end
+end
+
+-- Sunny, hazy, slightly cinematic lighting (the same for every world).
+local function setupLighting()
+	local lighting = game:GetService("Lighting")
+	lighting.ClockTime = 14.5
+	lighting.GeographicLatitude = 35
+	lighting.Brightness = 2.8
+	lighting.OutdoorAmbient = Color3.fromRGB(135, 135, 140)
+	lighting.EnvironmentDiffuseScale = 1
+	lighting.EnvironmentSpecularScale = 1
+	lighting.ShadowSoftness = 0.25
+	local function ensure(className: string, props)
+		local existing = lighting:FindFirstChildOfClass(className)
+		local effect = existing or Instance.new(className)
+		for k, v in props do
+			(effect :: any)[k] = v
+		end
+		effect.Parent = lighting
+	end
+	ensure("Atmosphere", {
+		Density = 0.27,
+		Offset = 0.2,
+		Color = Color3.fromRGB(200, 215, 230),
+		Decay = Color3.fromRGB(110, 125, 150),
+		Glare = 0.25,
+		Haze = 1.4,
 	})
+	ensure("Sky", { SunAngularSize = 14, StarCount = 0 })
+	ensure("BloomEffect", { Intensity = 0.35, Size = 24, Threshold = 1.6 })
+	ensure("SunRaysEffect", { Intensity = 0.04, Spread = 0.8 })
+	ensure("ColorCorrectionEffect", { Brightness = 0.02, Contrast = 0.06, Saturation = 0.12 })
 end
 
 local function buildWorld(root: Instance, world: Worlds.WorldDef)
@@ -175,8 +216,11 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 	local wallZ = Worlds.GetWallZ(world)
 	local mapLength = Worlds.GetMapLength(world)
 
+	local style = world.Theme.Style
+	local theme = if style then (Themes :: any)[style] else nil
+
 	-- Batting area (dirt), plates for each lane, and a lobby behind it
-	part({
+	local battingArea = part({
 		Name = "BattingArea",
 		Size = Vector3.new(width, 1, 65), -- from Z = -45 to Z = 20, where zone 1 starts
 		CFrame = CFrame.new(origin + Vector3.new(0, -0.5, -12.5)),
@@ -188,22 +232,29 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		local batter = Worlds.GetBattingCFrame(world.Id, lane).Position
 		local contact = batter + Worlds.ContactOffset
 		-- Home plate under the spot where the ball is hit
-		part({
-			Name = "Plate" .. lane,
-			Size = Vector3.new(2.6, 0.2, 2.6),
-			CFrame = CFrame.new(contact.X, 0.1, contact.Z),
-			Color = Color3.new(1, 1, 1),
-			Parent = model,
-		})
-		buildPitchingMachine(model, contact + Worlds.PitchOffset, contact, world.Theme.Wall)
+		buildPlate(model, contact, batter, world)
+		local mouth = contact + Worlds.PitchOffset
+		if style ~= "Backyard" then
+			-- a dirt patch under the machine, like a pitcher's mound
+			Props.disc(model, Vector3.new(mouth.X, origin.Y + 0.03, mouth.Z + 1.3), 8, 0.06, {
+				Name = "Mound",
+				Material = Enum.Material.Ground,
+				Color = world.Theme.Dirt,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
+		Dispensers.Build(model, style, mouth, contact, origin.Y, world.Theme.Accent or world.Theme.Wall)
 	end
-	sign(
-		model,
-		CFrame.new(origin + Vector3.new(0, 14, -44)) * CFrame.Angles(0, math.rad(180), 0),
-		Vector3.new(60, 12, 1),
-		Color3.fromRGB(30, 30, 40),
-		("World %d: %s"):format(world.Id, world.Name)
-	)
+	if not theme then
+		sign(
+			model,
+			CFrame.new(origin + Vector3.new(0, 14, -44)) * CFrame.Angles(0, math.rad(180), 0),
+			Vector3.new(60, 12, 1),
+			Color3.fromRGB(30, 30, 40),
+			("World %d: %s"):format(world.Id, world.Name)
+		)
+	end
 
 	-- Zones (a zone that covers more feet is longer on the map)
 	for i, zone in world.Zones do
@@ -271,8 +322,8 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		end
 	end
 
-	-- Side fences and the back fence at the very end of the map
-	for _, side in { -1, 1 } do
+	-- Side fences (themes build their own) and the back fence at the very end of the map
+	for _, side in if theme then {} else { -1, 1 } do
 		local fenceStart = -45
 		local z = fenceStart
 		while z < mapLength do
@@ -287,7 +338,7 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 			z = zTo
 		end
 	end
-	sign(
+	local mapEnd = sign(
 		model,
 		CFrame.new(origin + Vector3.new(0, 5, mapLength)),
 		Vector3.new(width, 10, 2),
@@ -302,13 +353,30 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		Format.Distance(world.EndDistance),
 		if nextWorld then "Hit past it to unlock " .. nextWorld.Name .. "!" else "More worlds coming soon!"
 	)
-	sign(
+	local endWall = sign(
 		model,
 		CFrame.new(origin + Vector3.new(0, Worlds.WallHeight / 2, wallZ)),
 		Vector3.new(width, Worlds.WallHeight, 3),
 		world.Theme.Wall,
 		wallText
 	)
+
+	-- Everything around the field: buildings, stands, trees, fences... (see Themes.luau)
+	if theme then
+		theme({
+			model = model,
+			origin = origin,
+			half = width / 2,
+			wallZ = wallZ,
+			mapLength = mapLength,
+			world = world,
+			rng = Random.new(world.Id * 7919), -- same map every time
+			battingArea = battingArea,
+			endWall = endWall,
+			mapEnd = mapEnd,
+			sign = sign,
+		})
+	end
 end
 
 function MapBuilder.Build()
@@ -340,9 +408,7 @@ function MapBuilder.Build()
 	spawn.Neutral = true
 	spawn.Parent = workspace
 
-	local lighting = game:GetService("Lighting")
-	lighting.ClockTime = 14
-	lighting.Brightness = 2.5
+	setupLighting()
 end
 
 return MapBuilder
