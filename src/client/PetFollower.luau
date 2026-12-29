@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Pets = require(Shared.Pets)
+local Worlds = require(Shared.Worlds)
 
 local PetFollower = {}
 
@@ -95,6 +96,39 @@ local function track(p: Player)
 	end)
 end
 
+-- Every batting spot in every world (same for all clients).
+local battingSpots: { CFrame } = {}
+for _, world in Worlds.List do
+	for lane = 1, Worlds.LaneCount do
+		table.insert(battingSpots, Worlds.GetBattingCFrame(world.Id, lane))
+	end
+end
+
+-- The batting spot the player is standing on, or nil if they're walking around.
+local function battingSpotAt(position: Vector3): CFrame?
+	for _, spot in battingSpots do
+		local offset = spot.Position - position
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
+			return spot
+		end
+	end
+	return nil
+end
+
+--[[
+	Where pet #i sits while its owner is batting. In the batter's frame (X = batter's right = toward the
+	catcher / backstop, Z = behind the batter = toward the neighbor lane). Rows of 3 behind the batter's
+	right shoulder: inside the own lane (the neighbor's plate starts ~6.8 studs away in +Z and their batter's
+	box ~10 studs away), off the pitch line, and below the batting camera so they don't block the view.
+]]
+local function battingSlot(spot: CFrame, i: number): CFrame
+	local row = (i - 1) // 3
+	local col = (i - 1) % 3
+	local position = (spot * CFrame.new(8 + row * 3.2, 0, 1.5 + col * 3)).Position
+	local plate = spot.Position + Worlds.ContactOffset
+	return CFrame.lookAt(position, Vector3.new(plate.X, position.Y, plate.Z)) -- watch the plate
+end
+
 local function update(dt: number)
 	local t = os.clock()
 	local alpha = 1 - math.exp(-dt * 8)
@@ -103,6 +137,7 @@ local function update(dt: number)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			local count = #list
+			local spot = battingSpotAt(root.Position)
 			for i, model in list do
 				local body = model.PrimaryPart :: BasePart
 				-- Two rows behind the player
@@ -111,7 +146,9 @@ local function update(dt: number)
 				local col = (i - 1) % 3
 				local x = (col - (inRow - 1) / 2) * 3.2
 				local bob = math.sin(t * 4 + i) * 0.3
-				local target = root.CFrame * CFrame.new(x, -1.6 + bob, 5 + row * 3.2)
+				local target = if spot
+					then battingSlot(spot, i) * CFrame.new(0, -1.6 + bob, 0)
+					else root.CFrame * CFrame.new(x, -1.6 + bob, 5 + row * 3.2)
 				local current = body.CFrame
 				local newCFrame = current:Lerp(target, alpha)
 				-- Teleported far away (e.g. changed worlds)? Snap instead of flying across the map.

@@ -28,9 +28,30 @@ local function addCash(data, amount: number)
 	data.TotalEarned += amount
 end
 
+local function incomeOf(petId: string): number
+	local def = Pets.ById[petId]
+	return if def then def.Income else 0
+end
+
+-- Index of the weakest pet that isn't equipped (nil if every pet is equipped).
+local function weakestUnequipped(data): (number?, number)
+	local bestIndex, lowest = nil, math.huge
+	for i, pet in data.Pets do
+		if not equippedIndex(data, pet.Uid) then
+			local income = incomeOf(pet.Id)
+			if income < lowest then
+				bestIndex, lowest = i, income
+			end
+		end
+	end
+	return bestIndex, lowest
+end
+
 --[[
 	Gives a rolled pet to the player. The pet is either kept (and auto-equipped if a slot is free)
-	or sold right away (auto-sell filter, or inventory full).
+	or sold right away (auto-sell filter).
+	Inventory full: the weakest unequipped pet is sold to make room if the new pet is better;
+	only if the new pet isn't better than anything we could drop, the new pet is sold instead.
 ]]
 function PetService.Award(player: Player, data, def: Pets.PetDef)
 	local result = {
@@ -39,6 +60,7 @@ function PetService.Award(player: Player, data, def: Pets.PetDef)
 		SoldFor = 0,
 		SoldReason = nil :: string?,
 		Equipped = false,
+		Replaced = nil :: { PetId: string, SoldFor: number }?, -- pet sold to make room
 		NewDiscovery = not data.PetIndex[def.Id],
 	}
 	data.PetIndex[def.Id] = true
@@ -48,7 +70,15 @@ function PetService.Award(player: Player, data, def: Pets.PetDef)
 	if data.AutoSell[def.Rarity] then
 		sellReason = "AutoSell"
 	elseif #data.Pets >= Stats.GetInventoryCap(player) then
-		sellReason = "Full"
+		local index, lowest = weakestUnequipped(data)
+		if index and def.Income > lowest then
+			local old = table.remove(data.Pets, index)
+			local value = Stats.GetSellValue(player, old.Id)
+			addCash(data, value)
+			result.Replaced = { PetId = old.Id, SoldFor = value }
+		else
+			sellReason = "Full"
+		end
 	end
 
 	if sellReason then

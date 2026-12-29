@@ -63,7 +63,13 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
-	GamepassService.Load(player)
+	GamepassService.Load(player) -- can take a few seconds once real gamepass IDs are set
+	if not player.Parent then
+		-- Left while we were checking gamepasses: PlayerRemoving already cleaned up, so don't
+		-- hand out a lane (it would stay taken until the server restarts).
+		GamepassService.Release(player)
+		return
+	end
 	PetService.Sanitize(player, data)
 	Stats.CreateLeaderstats(player)
 	WorldService.AssignLane(player)
@@ -116,11 +122,20 @@ end
 function Actions.EquipBall(player, data, id)
 	return ShopService.EquipBall(player, data, str(id) or "")
 end
+-- Changing worlds cancels an unfinished swing (its bars were set up for the old world).
 function Actions.UnlockWorld(player, data, worldId)
-	return ShopService.UnlockWorld(player, data, num(worldId) or 0)
+	local ok, message = ShopService.UnlockWorld(player, data, num(worldId) or 0)
+	if ok then
+		SwingService.CancelSwing(player)
+	end
+	return ok, message
 end
 function Actions.Travel(player, data, worldId)
-	return ShopService.Travel(player, data, num(worldId) or 0)
+	local ok, message = ShopService.Travel(player, data, num(worldId) or 0)
+	if ok then
+		SwingService.CancelSwing(player)
+	end
+	return ok, message
 end
 function Actions.EquipPet(player, data, uid)
 	return PetService.Equip(player, data, str(uid) or "")

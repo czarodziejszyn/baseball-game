@@ -7,10 +7,14 @@
 	which adds session locking so data can't be overwritten when a player quickly switches servers.
 
 	To test saving in Studio: publish the place, then Game Settings -> Security -> "Enable Studio Access to API Services".
+
+	Test data never mixes with real data: test mode (free items, cash buttons) and Roblox Studio (cash buttons,
+	free gamepass toggles) save to their own DataStores. Turning test mode off starts from the real saves.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Config = require(game.ReplicatedStorage.Shared.Config)
 local Worlds = require(game.ReplicatedStorage.Shared.Worlds)
@@ -19,10 +23,24 @@ local DataService = {}
 
 local AUTOSAVE_INTERVAL = 60
 
+-- Real saves only in a live game with test mode off.
+local function storeName(): string
+	if Config.TestMode then
+		return Config.DataStoreName .. "_TestMode"
+	elseif RunService:IsStudio() then
+		return Config.DataStoreName .. "_Studio"
+	end
+	return Config.DataStoreName
+end
+
 local store: DataStore? = nil
 do
+	local name = storeName()
+	if name ~= Config.DataStoreName then
+		warn(("[DataService] Using the test DataStore '%s' (real saves are not touched)."):format(name))
+	end
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(Config.DataStoreName)
+		return DataStoreService:GetDataStore(name)
 	end)
 	if ok then
 		store = result

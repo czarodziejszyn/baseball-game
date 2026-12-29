@@ -31,13 +31,24 @@ local SwingService = {}
 local rng = Random.new()
 local tokenCounter = 0
 
-type Pending = { Params: SwingMath.Params, Started: number }
+type Pending = { Params: SwingMath.Params, Started: number, WorldId: number }
 local pending: { [Player]: Pending } = {}
 local lastSwing: { [Player]: number } = {}
 local streaks: { [Player]: number } = {}
 local nextAuto: { [Player]: number } = {}
 -- Until when the player's previous ball is still in the air (no new swing before it lands).
 local busyUntil: { [Player]: number } = {}
+
+-- The player's unfinished swing, or nil. Swings left unfinished longer than MaxSwingDuration
+-- (player walked away / closed the game UI) are dropped, so they can't block Auto Swing forever.
+local function activeSwing(player: Player): Pending?
+	local current = pending[player]
+	if current and os.clock() - current.Started > Config.Swing.MaxSwingDuration then
+		pending[player] = nil
+		return nil
+	end
+	return current
+end
 
 local function isValidNumber(x): boolean
 	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
@@ -129,8 +140,7 @@ local function onRequestSwing(player: Player)
 		return nil
 	end
 	local now = os.clock()
-	local current = pending[player]
-	if current and now - current.Started < Config.Swing.MaxSwingDuration then
+	if activeSwing(player) then
 		return nil -- already swinging
 	end
 	if now - (lastSwing[player] or 0) < Config.Swing.Cooldown then
@@ -157,18 +167,22 @@ local function onRequestSwing(player: Player)
 		PhaseV = rng:NextNumber(),
 		PhaseH = rng:NextNumber(),
 	}
-	pending[player] = { Params = params, Started = now }
+	pending[player] = { Params = params, Started = now, WorldId = world.Id }
 	Remotes.SwingStance:FireAllClients(player, WorldService.GetBattingCFrame(player).Position)
 	return params
 end
 
 local function onSubmitSwing(player: Player, token, t1, t2, t3)
-	local current = pending[player]
+	local current = activeSwing(player)
 	local data = DataService.Get(player)
 	if not current or not data or current.Params.Token ~= token then
 		return { Error = "No swing in progress" }
 	end
 	pending[player] = nil
+	-- The bars were set up for the world the swing started in
+	if current.WorldId ~= data.CurrentWorld then
+		return { Error = "Swing cancelled (you changed worlds)" }
+	end
 	lastSwing[player] = os.clock()
 
 	if not (isValidNumber(t1) and isValidNumber(t2) and isValidNumber(t3)) then
@@ -190,6 +204,11 @@ function SwingService.SetAutoSwing(player: Player, data, enabled: boolean)
 	end
 	data.AutoSwing = enabled
 	return true
+end
+
+-- Drops the player's unfinished swing (e.g. when they travel to another world).
+function SwingService.CancelSwing(player: Player)
+	pending[player] = nil
 end
 
 function SwingService.Release(player: Player)
@@ -215,7 +234,7 @@ function SwingService.Start()
 					data
 					and data.AutoSwing
 					and GamepassService.Owns(player, "AutoSwing")
-					and not pending[player]
+					and not activeSwing(player)
 					and now >= (nextAuto[player] or 0)
 					and now >= (busyUntil[player] or 0)
 				then

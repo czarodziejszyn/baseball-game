@@ -23,7 +23,8 @@ function Config.TestToolsEnabled(): boolean
 end
 
 -- Name of the DataStore. Change the version suffix to wipe everyone's data during testing.
-Config.DataStoreName = "BaseballSim_PlayerData_v1"
+-- Test mode and Studio automatically use their own stores ("..._TestMode", "..._Studio"), see DataService.
+Config.DataStoreName = "BaseballSim_PlayerData_v2" -- v1 got test-mode cash mixed in; v2 = clean real saves
 
 -- In Roblox Studio: pretend the player owns every gamepass (so you can test them before creating real ones).
 -- You can also toggle passes one by one from the Store panel while in Studio.

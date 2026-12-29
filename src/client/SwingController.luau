@@ -244,6 +244,16 @@ local function showResult(result)
 	)
 	-- Kept pets are revealed from a crate when the ball lands, so only sold pets are listed here.
 	resultPet.Text = if result.Pet.Sold then petLine(result.Pet) else ""
+	local replaced = result.Pet.Replaced
+	local oldDef = replaced and Pets.ById[replaced.PetId]
+	if replaced and oldDef then
+		-- Inventory was full: the weakest unequipped pet made room for the new one
+		resultPet.Text = ('Inventory full: sold <font color="%s">%s</font> +%s to make room'):format(
+			UI.hex(Pets.RarityColor[oldDef.Rarity]),
+			oldDef.Name,
+			Format.Cash(replaced.SoldFor)
+		)
+	end
 
 	resultFrame.Visible = true
 	resultFrame.Position = UDim2.new(0.5, 0, 0, 90)

@@ -15,6 +15,9 @@ local WorldService = {}
 local lanes: { [Player]: number } = {}
 
 function WorldService.AssignLane(player: Player)
+	if not player.Parent then
+		return 1 -- already left: never reserve a lane for them
+	end
 	local used = {}
 	for _, lane in lanes do
 		used[lane] = (used[lane] or 0) + 1
