@@ -228,12 +228,17 @@ local function cylinder(x0: number, x1: number, diameter: number, props): Part
 	return p
 end
 
+-- Welds every part to the root with an explicit offset (a classic Weld, not a WeldConstraint).
+-- A WeldConstraint records the offset only once it becomes active in the world; the bat is built outside the world
+-- and then jointed to the hand, so its parts ended up stuck somewhere else and only the handle was held.
+-- A Weld's C0 is a plain property, so the parts stay exactly where they were built, on the server and client.
 local function weldAll(model: Model, root: BasePart)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p ~= root then
-			local weld = Instance.new("WeldConstraint")
+			local weld = Instance.new("Weld")
 			weld.Part0 = root
 			weld.Part1 = p
+			weld.C0 = root.CFrame:ToObjectSpace(p.CFrame)
 			weld.Parent = p
 		end
 	end

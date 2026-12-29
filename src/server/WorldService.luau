@@ -162,9 +162,11 @@ function WorldService.UpdateGloves(player: Player)
 			strap.Massless = true
 			strap.CFrame = glove.CFrame * CFrame.new(0, size.Y * 0.35, 0)
 			for _, p in { glove, strap } do
-				local weld = Instance.new("WeldConstraint")
+				-- Classic Weld with an explicit offset (a WeldConstraint made outside the world can lose its offset)
+				local weld = Instance.new("Weld")
 				weld.Part0 = hand
 				weld.Part1 = p
+				weld.C0 = hand.CFrame:ToObjectSpace(p.CFrame)
 				weld.Parent = p
 				p.Parent = folder
 			end
