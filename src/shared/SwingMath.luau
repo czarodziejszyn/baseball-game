@@ -16,6 +16,7 @@ local SwingMath = {}
 
 export type Params = {
 	Token: number,
+	Streak: number, -- current streak (just for display; speeds are already included)
 	PowerSpeed: number,
 	AimSpeed: number,
 	PhaseV: number,
@@ -32,6 +33,7 @@ export type Evaluation = {
 	Quality: number,
 	PerfectPower: boolean,
 	PerfectContact: boolean,
+	Perfect: boolean, -- both perfect: continues the streak
 	Label: string,
 }
 
@@ -65,7 +67,8 @@ end
 function SwingMath.PowerMultiplier(power: number): (number, boolean)
 	local s = Config.Swing
 	if power >= s.PerfectPowerThreshold then
-		return s.PerfectPowerMultiplier, true
+		local t = math.clamp((power - s.PerfectPowerThreshold) / (1 - s.PerfectPowerThreshold), 0, 1)
+		return s.PerfectPowerMin + (s.PerfectPowerMax - s.PerfectPowerMin) * t, true
 	end
 	return math.max(s.MinPowerMultiplier, power), false
 end
@@ -73,7 +76,8 @@ end
 function SwingMath.ContactMultiplier(contactDistance: number): (number, string)
 	local s = Config.Swing
 	if contactDistance <= s.PerfectContactRadius then
-		return s.PerfectContactMultiplier, "PERFECT"
+		local t = 1 - contactDistance / s.PerfectContactRadius
+		return s.PerfectContactMin + (s.PerfectContactMax - s.PerfectContactMin) * t, "PERFECT"
 	end
 	-- Falls off linearly from 1.0 just outside the perfect ring to ContactFloor at the edge.
 	local t = math.clamp((contactDistance - s.PerfectContactRadius) / (1 - s.PerfectContactRadius), 0, 1)
@@ -98,6 +102,11 @@ function SwingMath.Evaluate(params: Params, t1: number, t2: number, t3: number):
 
 	local powerMult, perfectPower = SwingMath.PowerMultiplier(power)
 	local contactMult, label = SwingMath.ContactMultiplier(contactDistance)
+	local perfectContact = label == "PERFECT"
+	-- "PERFECT" is only shown for a full perfect (power too); perfect contact with weaker power shows "GREAT".
+	if perfectContact and not perfectPower then
+		label = "GREAT"
+	end
 
 	return {
 		Power = power,
@@ -108,9 +117,20 @@ function SwingMath.Evaluate(params: Params, t1: number, t2: number, t3: number):
 		ContactMultiplier = contactMult,
 		Quality = powerMult * contactMult,
 		PerfectPower = perfectPower,
-		PerfectContact = label == "PERFECT",
+		PerfectContact = perfectContact,
+		Perfect = perfectPower and perfectContact,
 		Label = label,
 	}
+end
+
+-- Best possible swing quality (dead-center perfect, no streak).
+function SwingMath.MaxQuality(): number
+	return Config.Swing.PerfectPowerMax * Config.Swing.PerfectContactMax
+end
+
+-- How much faster the bars move at a given streak.
+function SwingMath.StreakSpeedMultiplier(streak: number): number
+	return 1 + math.min(streak * Config.Swing.StreakSpeedUpPerHit, Config.Swing.StreakSpeedUpMax)
 end
 
 -- Fixed result used by the Auto Swing gamepass.
@@ -126,6 +146,7 @@ function SwingMath.AutoEvaluation(): Evaluation
 		Quality = s.AutoPowerMultiplier * s.AutoContactMultiplier,
 		PerfectPower = false,
 		PerfectContact = false,
+		Perfect = false,
 		Label = "AUTO",
 	}
 end

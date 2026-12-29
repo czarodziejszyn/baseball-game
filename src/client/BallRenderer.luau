@@ -83,14 +83,18 @@ local function followBall(ball: BasePart, token: number)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	local connection
+	local elapsed = 0
 	connection = RunService.RenderStepped:Connect(function(dt)
 		if cameraToken ~= token or not ball.Parent then
 			connection:Disconnect()
 			return
 		end
+		elapsed += dt
 		local target = ball.Position
 		local desired = CFrame.lookAt(target + Vector3.new(14, 8, -26), target)
-		camera.CFrame = camera.CFrame:Lerp(desired, 1 - math.exp(-dt * 8))
+		-- Smooth blend at the start, then locks on tightly (long hits are fast, a loose camera falls behind).
+		local sharpness = 8 + elapsed * 60
+		camera.CFrame = camera.CFrame:Lerp(desired, 1 - math.exp(-dt * sharpness))
 	end)
 end
 
@@ -103,7 +107,7 @@ end
 -- How long a ball is in the air. Also used to time the pet reveal / record banner to the landing.
 function BallRenderer.GetFlightDuration(originZ: number, landZ: number): number
 	local distanceStuds = landZ - (originZ + 3)
-	return math.clamp(0.8 + distanceStuds / 320, 0.8, 3.2)
+	return math.clamp(0.8 + distanceStuds / 550, 0.8, 4.5)
 end
 
 -- Tall golden light beam + sparkles where a record-breaking ball landed.
@@ -152,7 +156,14 @@ local function onBallHit(hitter: Player, info)
 	local land = Vector3.new(info.Origin.X, 0.75, info.LandZ)
 	local distanceStuds = land.Z - start.Z
 	local duration = BallRenderer.GetFlightDuration(info.Origin.Z, info.LandZ)
-	local height = 6 + distanceStuds * 0.3
+	local height = 6 + math.min(distanceStuds * 0.25, 300)
+	-- Balls that land past the end wall must fly over it, not through it.
+	local world = Worlds.ById[info.WorldId]
+	if world and land.Z > world.FieldLength and distanceStuds > 0 then
+		local a = math.clamp((world.FieldLength - start.Z) / distanceStuds, 0.01, 0.99)
+		local needed = (Worlds.WallHeight + 4 - start.Y) / (4 * a * (1 - a))
+		height = math.max(height, needed)
+	end
 
 	local ball = Instance.new("Part")
 	ball.Shape = Enum.PartType.Ball

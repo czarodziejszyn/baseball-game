@@ -61,6 +61,46 @@ local function rarityList(odds: { [string]: number }): string
 	return table.concat(names, " / ")
 end
 
+-- Parts can be at most 2048 studs long, so long ground areas are split into pieces.
+local MAX_PART_LENGTH = 2000
+
+-- Flat ground from zStart to zEnd (Z, studs from the plate), top surface at Y = 0.
+local function strip(
+	parent: Instance,
+	name: string,
+	origin: Vector3,
+	zStart: number,
+	zEnd: number,
+	width: number,
+	props
+)
+	local z = zStart
+	while z < zEnd - 0.01 do
+		local zTo = math.min(z + MAX_PART_LENGTH, zEnd)
+		local p = part({
+			Name = name,
+			Size = Vector3.new(width, 1, zTo - z),
+			CFrame = CFrame.new(origin + Vector3.new(0, -0.5, (z + zTo) / 2)),
+			Parent = parent,
+		})
+		for k, v in props do
+			(p :: any)[k] = v
+		end
+		z = zTo
+	end
+end
+
+-- Rounds a step to a "nice" number: 1, 2, 2.5 or 5 times a power of 10 (e.g. 250, 5000, 50000).
+local function niceStep(raw: number): number
+	local power = 10 ^ math.floor(math.log10(raw))
+	for _, m in { 1, 2, 2.5, 5, 10 } do
+		if m * power >= raw then
+			return m * power
+		end
+	end
+	return 10 * power
+end
+
 local function buildWorld(root: Instance, world: Worlds.WorldDef)
 	local model = Instance.new("Model")
 	model.Name = world.Id .. "_" .. world.Name
@@ -68,8 +108,9 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 
 	local origin = Worlds.GetOrigin(world.Id)
 	local width = Worlds.FieldWidth
-	local zoneCount = #world.Zones
-	local endZ = Worlds.FieldStart + zoneCount * Worlds.ZoneLength
+	local scale = Worlds.GetStudsPerFoot(world)
+	local wallZ = world.FieldLength
+	local mapLength = Worlds.GetMapLength(world)
 
 	-- Batting area (dirt), plates for each lane, and a lobby behind it
 	part({
@@ -98,69 +139,107 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		("World %d: %s"):format(world.Id, world.Name)
 	)
 
-	-- Zones
+	-- Zones (real scale: a zone that covers more feet is longer on the map)
 	for i, zone in world.Zones do
-		local zStart = if i == 1 then 20 else Worlds.FieldStart + (i - 1) * Worlds.ZoneLength
-		local zEnd = Worlds.FieldStart + i * Worlds.ZoneLength
-		local length = zEnd - zStart
-		part({
-			Name = "Zone" .. i,
-			Size = Vector3.new(width, 1, length),
-			CFrame = CFrame.new(origin + Vector3.new(0, -0.5, zStart + length / 2)),
-			Color = if i % 2 == 1 then world.Theme.Grass else world.Theme.Grass2,
-			Material = Enum.Material.Grass,
-			Parent = model,
-		})
+		local zStart = math.max(Worlds.FieldStart, zone.Min * scale)
+		local zEnd = Worlds.GetZoneMax(world, i) * scale
+		if zEnd > zStart then
+			strip(model, "Zone" .. i, origin, zStart, zEnd, width, {
+				Color = if i % 2 == 1 then world.Theme.Grass else world.Theme.Grass2,
+				Material = Enum.Material.Grass,
+			})
+		end
 		if i > 1 then
 			part({
 				Name = "ZoneLine" .. i,
-				Size = Vector3.new(width, 0.1, 1),
-				CFrame = CFrame.new(origin + Vector3.new(0, 0.05, zStart)),
-				Color = Color3.new(1, 1, 1),
+				Size = Vector3.new(width, 0.12, 1.5),
+				CFrame = CFrame.new(origin + Vector3.new(0, 0.06, zStart)),
+				Color = Color3.fromRGB(255, 220, 60),
+				Material = Enum.Material.Neon,
 				Parent = model,
 			})
 		end
-		local text = ("ZONE %d\n%s+\n%s"):format(i, Format.Distance(zone.Min), rarityList(zone.Odds))
-		for _, side in { -1, 1 } do
+		-- Signs alternate sides so close zones don't hide each other
+		local side = if i % 2 == 1 then -1 else 1
+		sign(
+			model,
+			CFrame.new(origin + Vector3.new(side * (width / 2 + 12), 10, zStart + 1)),
+			Vector3.new(22, 20, 1),
+			Color3.fromRGB(25, 25, 35),
+			("ZONE %d\n%s+\n%s"):format(i, Format.Distance(zone.Min), rarityList(zone.Odds))
+		)
+	end
+
+	-- Beyond the wall: keeps going as far as the longest possible hit in this world
+	strip(model, "Beyond", origin, wallZ, mapLength, width, {
+		Color = Color3.fromRGB(240, 205, 90),
+		Material = Enum.Material.Grass,
+	})
+
+	-- Distance markers every "nice" step (e.g. every 250 ft), all the way to the end of the map
+	local step = niceStep(world.EndDistance / 8)
+	local markerDistance = step
+	while markerDistance * scale < mapLength - 5 do
+		local z = markerDistance * scale
+		if z > Worlds.FieldStart + 2 then
+			part({
+				Name = "Marker",
+				Size = Vector3.new(width, 0.1, 0.6),
+				CFrame = CFrame.new(origin + Vector3.new(0, 0.05, z)),
+				Color = Color3.new(1, 1, 1),
+				Transparency = 0.3,
+				Parent = model,
+			})
 			sign(
 				model,
-				CFrame.new(origin + Vector3.new(side * (width / 2 + 12), 10, zStart + 2)),
-				Vector3.new(22, 20, 1),
-				Color3.fromRGB(25, 25, 35),
-				text
+				CFrame.new(origin + Vector3.new(width / 2 + 3, 3, z)),
+				Vector3.new(10, 4, 0.5),
+				Color3.fromRGB(255, 255, 255),
+				Format.Distance(markerDistance),
+				Color3.fromRGB(30, 30, 30)
 			)
 		end
+		markerDistance += step
 	end
 
-	-- Side fences
+	-- Side fences and the back fence at the very end of the map
 	for _, side in { -1, 1 } do
-		part({
-			Name = "Fence",
-			Size = Vector3.new(1, 4, endZ + 60),
-			CFrame = CFrame.new(origin + Vector3.new(side * width / 2, 2, (endZ - 60) / 2)),
-			Color = world.Theme.Wall,
-			Parent = model,
-		})
+		local fenceStart = -45
+		local z = fenceStart
+		while z < mapLength do
+			local zTo = math.min(z + MAX_PART_LENGTH, mapLength)
+			part({
+				Name = "Fence",
+				Size = Vector3.new(1, 4, zTo - z),
+				CFrame = CFrame.new(origin + Vector3.new(side * width / 2, 2, (z + zTo) / 2)),
+				Color = world.Theme.Wall,
+				Parent = model,
+			})
+			z = zTo
+		end
 	end
+	sign(
+		model,
+		CFrame.new(origin + Vector3.new(0, 5, mapLength)),
+		Vector3.new(width, 10, 2),
+		world.Theme.Wall,
+		"END OF THE MAP"
+	)
 
-	-- End wall
+	-- The end wall (hit past it to unlock the next world)
 	local nextWorld = Worlds.ById[world.Id + 1]
 	local wallText = ("END OF %s: %s\n%s"):format(
 		string.upper(world.Name),
 		Format.Distance(world.EndDistance),
 		if nextWorld then "Hit past it to unlock " .. nextWorld.Name .. "!" else "More worlds coming soon!"
 	)
-	sign(model, CFrame.new(origin + Vector3.new(0, 12, endZ)), Vector3.new(width, 24, 3), world.Theme.Wall, wallText)
-
-	-- Beyond the wall
-	part({
-		Name = "Beyond",
-		Size = Vector3.new(width, 1, Worlds.BeyondLength),
-		CFrame = CFrame.new(origin + Vector3.new(0, -0.5, endZ + Worlds.BeyondLength / 2)),
-		Color = Color3.fromRGB(255, 220, 90),
-		Material = Enum.Material.Grass,
-		Parent = model,
-	})
+	sign(
+		model,
+		CFrame.new(origin + Vector3.new(0, Worlds.WallHeight / 2, wallZ)),
+		Vector3.new(width, Worlds.WallHeight, 3),
+		world.Theme.Wall,
+		wallText
+	)
 end
 
 function MapBuilder.Build()

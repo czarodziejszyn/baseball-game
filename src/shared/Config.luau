@@ -73,25 +73,33 @@ Config.GamePasses = {
 Config.Swing = {
 	-- Power bar: goes up 0 -> 1 and back down 1 -> 0 (ping-pong). Full up-and-down trips per second.
 	-- (It used to snap from full straight to 0, so a click a few milliseconds late at the top gave ~0 power.)
-	PowerCyclesPerSecond = 0.42,
+	PowerCyclesPerSecond = 0.45,
 	-- Aim lines: sweep from one edge of the ball to the other and back. Full round trips per second.
-	AimCyclesPerSecond = 0.5,
+	AimCyclesPerSecond = 0.55,
 
 	-- Power: clicking at >= this fill counts as PERFECT power.
-	PerfectPowerThreshold = 0.94,
-	PerfectPowerMultiplier = 1.1,
+	-- Inside the perfect zone, closer to the very top = more (PerfectPowerMin at the edge, PerfectPowerMax at the top).
+	PerfectPowerThreshold = 0.96,
+	PerfectPowerMin = 1.05,
+	PerfectPowerMax = 1.15,
 	MinPowerMultiplier = 0.15, -- the worst power click still gives this much
 
 	-- Contact: distance of the crosshair from the ball center (0 = center, 1 = edge).
-	PerfectContactRadius = 0.15,
-	PerfectContactMultiplier = 1.5,
+	-- Inside the perfect ring, closer to the exact center = more (PerfectContactMin at the ring, Max dead center).
+	PerfectContactRadius = 0.12,
+	PerfectContactMin = 1.4,
+	PerfectContactMax = 1.6,
 	GreatContactRadius = 0.35,
 	GoodContactRadius = 0.65,
 	ContactFloor = 0.2, -- the worst contact still gives this much (never a foul!)
 
-	-- Combo: consecutive PERFECT contacts add +10% distance each, up to +100%.
+	-- Combo streak: only a full PERFECT (perfect power AND perfect contact) continues it.
+	-- Each streak hit adds +10% distance (up to +100%)...
 	StreakBonusPerHit = 0.1,
 	StreakBonusMax = 1.0,
+	-- ...but also makes the bars faster for the next swing (+7% per hit, up to +70%).
+	StreakSpeedUpPerHit = 0.07,
+	StreakSpeedUpMax = 0.7,
 
 	-- Gloves slow the bars down (multiplier on speed).
 	GlovesISpeed = 0.85,

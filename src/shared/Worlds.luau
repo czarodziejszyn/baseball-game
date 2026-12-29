@@ -6,14 +6,21 @@
 	but the numbers of the next world are much bigger, so they get outclassed naturally.
 ]]
 
+local Config = require(script.Parent.Config)
+
 local Worlds = {}
 
--- Map layout (studs)
+--[[
+	Map layout (studs)
+	Each world has its own real scale: `FieldLength` studs from the plate to the end wall,
+	so 1 ft of distance = FieldLength / EndDistance studs. Later worlds have longer fields.
+	Past the wall the field keeps going, long enough for the longest possible hit in that world.
+]]
 Worlds.WorldSpacing = 900 -- worlds are built side by side along the X axis
-Worlds.FieldStart = 25 -- Z where zone 1 begins (plate is at Z = 0)
-Worlds.ZoneLength = 160 -- each zone is this long on the map, no matter how many feet it represents
+Worlds.FieldStart = 20 -- Z where the grass begins (plate is at Z = 0)
 Worlds.FieldWidth = 150
-Worlds.BeyondLength = 140 -- area behind the end wall
+Worlds.MinLandZ = 4 -- even the weakest hit lands at least this far in front of the plate
+Worlds.WallHeight = 24
 Worlds.LaneCount = 8
 Worlds.LaneSpacing = 9
 
@@ -25,6 +32,7 @@ export type WorldDef = {
 	Name: string,
 	BarSpeed: number,
 	EndDistance: number,
+	FieldLength: number,
 	UnlockCash: number,
 	Theme: { Grass: Color3, Grass2: Color3, Dirt: Color3, Wall: Color3 },
 	Zones: { Zone },
@@ -38,6 +46,7 @@ Worlds.List = {
 		Name = "Backyard",
 		BarSpeed = 1.0,
 		EndDistance = 2000,
+		FieldLength = 700,
 		UnlockCash = 0,
 		Theme = {
 			Grass = Color3.fromRGB(96, 170, 72),
@@ -83,6 +92,7 @@ Worlds.List = {
 		Name = "Sandlot",
 		BarSpeed = 1.15,
 		EndDistance = 25000,
+		FieldLength = 1400,
 		UnlockCash = 100000,
 		Theme = {
 			Grass = Color3.fromRGB(214, 190, 130),
@@ -144,6 +154,7 @@ Worlds.List = {
 		Name = "Stadium",
 		BarSpeed = 1.3,
 		EndDistance = 300000,
+		FieldLength = 2800,
 		UnlockCash = 50000000,
 		Theme = {
 			Grass = Color3.fromRGB(40, 150, 60),
@@ -229,26 +240,31 @@ function Worlds.GetZoneMax(world: WorldDef, index: number): number
 	return if nextZone then nextZone.Min else world.EndDistance
 end
 
--- Z position (studs from the plate) where a ball that flew `distance` feet lands on this world's map.
--- Each zone is the same length on the map, so the scale is piecewise-linear.
+function Worlds.GetStudsPerFoot(world: WorldDef): number
+	return world.FieldLength / world.EndDistance
+end
+
+-- The longest hit possible with this world's best bat: dead-center perfect with a maxed streak.
+function Worlds.GetMaxDistance(world: WorldDef): number
+	local best = 0
+	for _, bat in world.Bats do
+		best = math.max(best, bat.Power)
+	end
+	local s = Config.Swing
+	return best * s.PerfectPowerMax * s.PerfectContactMax * (1 + s.StreakBonusMax)
+end
+
+-- Total length of the map (studs from the plate to the very end, past the wall).
+function Worlds.GetMapLength(world: WorldDef): number
+	local maxZ = Worlds.GetMaxDistance(world) * Worlds.GetStudsPerFoot(world)
+	return math.max(world.FieldLength + 150, math.ceil(maxZ * 1.05 + 60))
+end
+
+-- Z position (studs from the plate) where a ball that flew `distance` feet lands. Real (linear) scale.
+-- Only hits beyond the end of the map (e.g. a later world's bat in an early world) get clamped.
 function Worlds.DistanceToStuds(world: WorldDef, distance: number): number
-	local zoneCount = #world.Zones
-	local endZ = Worlds.FieldStart + zoneCount * Worlds.ZoneLength
-	if distance >= world.EndDistance then
-		-- Past the wall: land somewhere in the "beyond" area, farther for bigger overshoots.
-		local overshoot = distance / world.EndDistance - 1
-		local t = 1 - math.exp(-overshoot * 2)
-		return endZ + 15 + t * (Worlds.BeyondLength - 30)
-	end
-	local index = Worlds.GetZoneIndex(world, distance)
-	local zoneMin = world.Zones[index].Min
-	local zoneMax = Worlds.GetZoneMax(world, index)
-	local frac = math.clamp((distance - zoneMin) / (zoneMax - zoneMin), 0, 1)
-	if index == 1 then
-		-- Zone 1 starts at the plate rather than at FieldStart, so short hits still land in front of you.
-		return 4 + frac * (Worlds.FieldStart + Worlds.ZoneLength - 4)
-	end
-	return Worlds.FieldStart + (index - 1 + frac) * Worlds.ZoneLength
+	local z = distance * Worlds.GetStudsPerFoot(world)
+	return math.clamp(z, Worlds.MinLandZ, Worlds.GetMapLength(world) - 15)
 end
 
 function Worlds.GetOrigin(worldId: number): Vector3

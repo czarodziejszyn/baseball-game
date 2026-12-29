@@ -43,7 +43,7 @@ local LABEL_COLORS = {
 local BALL_SIZE = 200
 
 -- UI references
-local gui, overlay, container, stageLabel
+local gui, overlay, container, stageLabel, streakLabel
 local powerFill, ballFrame, hLine, vLine
 local resultFrame, resultTitle, resultDistance, resultPet
 local autoLabel
@@ -94,6 +94,15 @@ local function buildGui()
 		Size = UDim2.new(1, 60, 0, 34),
 		Position = UDim2.new(0, -30, 0, 0),
 		Text = "",
+		ZIndex = 3,
+		Parent = container,
+	}, { UI.textStroke(2) })
+
+	streakLabel = UI.label({
+		Size = UDim2.new(1, 60, 0, 22),
+		Position = UDim2.new(0, -30, 0, -24),
+		Text = "",
+		TextColor3 = Color3.fromRGB(255, 150, 40),
 		ZIndex = 3,
 		Parent = container,
 	}, { UI.textStroke(2) })
@@ -426,6 +435,12 @@ function SwingController.StartSwing()
 	setLine(hLine, true, 0)
 	setLine(vLine, false, 0)
 	stageLabel.Text = STAGE_TEXT[1]
+	streakLabel.Text = if newParams.Streak and newParams.Streak > 0
+		then ("🔥 STREAK x%d  •  bars %d%% faster"):format(
+			newParams.Streak,
+			math.floor((SwingMath.StreakSpeedMultiplier(newParams.Streak) - 1) * 100 + 0.5)
+		)
+		else ""
 	container.Visible = true
 	overlay.Visible = true
 

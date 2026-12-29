@@ -46,10 +46,10 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 	local world = Worlds.ById[data.CurrentWorld] or Worlds.ById[1]
 	local bat = Worlds.Bats[data.EquippedBat] or Worlds.Bats[Worlds.StartingBat]
 
-	-- Combo streak (manual swings only)
+	-- Combo streak (manual swings only): needs a full PERFECT (power AND contact).
 	local streakBonus = 0
 	if manual then
-		if evaluation.PerfectContact then
+		if evaluation.Perfect then
 			streaks[player] = (streaks[player] or 0) + 1
 			streakBonus = math.min((streaks[player] - 1) * Config.Swing.StreakBonusPerHit, Config.Swing.StreakBonusMax)
 		else
@@ -135,10 +135,13 @@ local function onRequestSwing(player: Player)
 	end
 
 	local world = Worlds.ById[data.CurrentWorld] or Worlds.ById[1]
-	local speed = world.BarSpeed * Stats.GetBarSpeedMultiplier(player)
+	local streak = streaks[player] or 0
+	-- World speed x gloves (slower) x streak (every streak hit makes the next swing faster)
+	local speed = world.BarSpeed * Stats.GetBarSpeedMultiplier(player) * SwingMath.StreakSpeedMultiplier(streak)
 	tokenCounter += 1
 	local params: SwingMath.Params = {
 		Token = tokenCounter,
+		Streak = streak,
 		PowerSpeed = Config.Swing.PowerCyclesPerSecond * speed,
 		AimSpeed = Config.Swing.AimCyclesPerSecond * speed,
 		PhaseV = rng:NextNumber(),

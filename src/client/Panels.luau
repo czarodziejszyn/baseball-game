@@ -122,11 +122,9 @@ defs.Shop = {
 			local owned = if isBat then s.OwnedBats[item.Id] else s.OwnedBalls[item.Id]
 			local equipped = if isBat then s.EquippedBat == item.Id else s.EquippedBall == item.Id
 			local stat = if isBat
-				then ("Power %s  •  Perfect hit: ~%s"):format(
+				then ("Power %s  •  Perfect hit: up to %s"):format(
 					Format.Number(item.Power),
-					Format.Distance(
-						item.Power * Config.Swing.PerfectPowerMultiplier * Config.Swing.PerfectContactMultiplier
-					)
+					Format.Distance(item.Power * Config.Swing.PerfectPowerMax * Config.Swing.PerfectContactMax)
 				)
 				else "Luck: x" .. item.Luck .. " (better pet odds)"
 			local frame = row(list, order, item.Color, item.Name, stat)
