@@ -96,6 +96,7 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 		NewRecord = celebrate,
 		Distance = distance,
 		BallId = data.EquippedBall,
+		BatId = data.EquippedBat, -- picks the PERFECT hit explosion
 		Label = evaluation.Label,
 		Perfect = evaluation.Perfect,
 		Manual = manual,

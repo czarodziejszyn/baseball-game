@@ -33,7 +33,22 @@ Skins.GRIP_SWING = CFrame.Angles(0, 0, math.rad(-90))
 
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
+--[[
+	Hit effects (see client/HitEffects.luau):
+	  Bats decide the explosion where the bat meets the ball on a PERFECT hit (Kind + colors).
+	  Balls decide the flame/trail behind the flying ball and the meteor-style explosion when it lands.
+	Kinds: "Sparks", "Fire", "Electric", "Crystal", "Gold", "Plasma", "Cosmic"
+]]
+export type Fx = {
+	Kind: string,
+	Color: Color3, -- main color
+	Color2: Color3, -- hot/bright color (center of flames, flash)
+	Flame: boolean?, -- balls: real fire + smoke behind the ball (otherwise a glowing sparkle streak)
+	Always: boolean?, -- balls: show the flame/trail on every hit, not only on PERFECT hits
+}
+
 type BatStyle = {
+	Fx: Fx?,
 	Material: Enum.Material?,
 	Color: Color3?,
 	Reflectance: number?,
@@ -50,10 +65,19 @@ type BatStyle = {
 }
 
 type BallStyle = {
+	Fx: Fx?,
 	Material: Enum.Material?,
 	Color: Color3?,
 	Reflectance: number?,
-	Stitches: Color3?,
+	Stitches: Color3?, -- baseball seam with red V-stitches
+	Seam: Color3?, -- smooth seam line (tennis ball)
+	Core: Color3?, -- glowing core inside a glass ball
+	Rocks: Color3?, -- rocky lumps on the surface
+	Cracks: Color3?, -- glowing lava cracks
+	Bands: Color3?, -- two crossing stripes around the ball
+	Orbits: Color3?, -- atom-like rings orbiting the ball
+	Stars: Color3?, -- tiny glowing star specks
+	Ring: Color3?, -- tilted planet ring
 	Light: Color3?,
 	Sparkles: Color3?,
 	Fire: Color3?,
@@ -66,6 +90,7 @@ local rgb = Color3.fromRGB
 local BAT_STYLES: { [string]: BatStyle } = {
 	-- World 1: Backyard
 	w1_twig = {
+		Fx = { Kind = "Sparks", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 200) },
 		Material = Enum.Material.Wood,
 		Color = rgb(120, 85, 50),
 		Thickness = 0.6,
@@ -73,8 +98,14 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Grip = rgb(200, 175, 125), -- twine
 		Branch = true,
 	},
-	w1_wooden = { Material = Enum.Material.Wood, Color = rgb(205, 155, 95), Grip = rgb(30, 30, 30) },
+	w1_wooden = {
+		Fx = { Kind = "Sparks", Color = rgb(255, 170, 50), Color2 = rgb(255, 240, 170) },
+		Material = Enum.Material.Wood,
+		Color = rgb(205, 155, 95),
+		Grip = rgb(30, 30, 30),
+	},
 	w1_aluminum = {
+		Fx = { Kind = "Sparks", Color = rgb(120, 190, 255), Color2 = rgb(235, 245, 255) },
 		Material = Enum.Material.Metal,
 		Color = rgb(195, 200, 210),
 		Reflectance = 0.2,
@@ -82,12 +113,14 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Rings = { { At = 0.62, Color = rgb(40, 90, 200) } },
 	},
 	w1_spiked = {
+		Fx = { Kind = "Fire", Color = rgb(255, 90, 20), Color2 = rgb(255, 220, 90) },
 		Material = Enum.Material.DiamondPlate,
 		Color = rgb(80, 80, 92),
 		Grip = rgb(35, 35, 35),
 		Spikes = rgb(210, 210, 220),
 	},
 	w1_golden = {
+		Fx = { Kind = "Gold", Color = rgb(255, 190, 30), Color2 = rgb(255, 245, 170) },
 		Material = Enum.Material.Foil,
 		Color = rgb(255, 200, 40),
 		Reflectance = 0.3,
@@ -97,12 +130,14 @@ local BAT_STYLES: { [string]: BatStyle } = {
 
 	-- World 2: Sandlot
 	w2_slugger = {
+		Fx = { Kind = "Fire", Color = rgb(230, 60, 20), Color2 = rgb(255, 200, 80) },
 		Material = Enum.Material.Wood,
 		Color = rgb(150, 55, 35),
 		Thickness = 0.82,
 		Grip = rgb(240, 240, 240),
 	},
 	w2_titanium = {
+		Fx = { Kind = "Sparks", Color = rgb(160, 200, 255), Color2 = rgb(255, 255, 255) },
 		Material = Enum.Material.Metal,
 		Color = rgb(150, 162, 178),
 		Reflectance = 0.25,
@@ -110,6 +145,7 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Rings = { { At = 0.7, Color = rgb(60, 60, 72) }, { At = 0.82, Color = rgb(60, 60, 72) } },
 	},
 	w2_thunder = {
+		Fx = { Kind = "Electric", Color = rgb(80, 180, 255), Color2 = rgb(230, 250, 255) },
 		Material = Enum.Material.SmoothPlastic,
 		Color = rgb(30, 35, 60),
 		Grip = rgb(255, 215, 0),
@@ -122,6 +158,7 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Sparkles = rgb(140, 210, 255),
 	},
 	w2_diamond = {
+		Fx = { Kind = "Crystal", Color = rgb(140, 235, 255), Color2 = rgb(255, 255, 255) },
 		Material = Enum.Material.Glass,
 		Color = rgb(170, 240, 255),
 		Transparency = 0.2,
@@ -132,12 +169,14 @@ local BAT_STYLES: { [string]: BatStyle } = {
 
 	-- World 3: Stadium
 	w3_pro = {
+		Fx = { Kind = "Fire", Color = rgb(255, 170, 30), Color2 = rgb(255, 250, 210) },
 		Material = Enum.Material.SmoothPlastic,
 		Color = rgb(22, 22, 30),
 		Grip = rgb(45, 45, 45),
 		Rings = { { At = 0.62, Color = rgb(255, 200, 40) }, { At = 0.97, Color = rgb(255, 200, 40) } },
 	},
 	w3_plasma = {
+		Fx = { Kind = "Plasma", Color = rgb(190, 70, 255), Color2 = rgb(245, 200, 255) },
 		Material = Enum.Material.Glass,
 		Color = rgb(210, 150, 255),
 		Transparency = 0.55,
@@ -147,6 +186,7 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Sparkles = rgb(220, 140, 255),
 	},
 	w3_cosmic = {
+		Fx = { Kind = "Cosmic", Color = rgb(130, 80, 255), Color2 = rgb(255, 170, 255) },
 		Material = Enum.Material.Neon,
 		Color = rgb(55, 20, 115),
 		Grip = rgb(20, 10, 40),
@@ -160,44 +200,91 @@ local BAT_STYLES: { [string]: BatStyle } = {
 }
 
 local BALL_STYLES: { [string]: BallStyle } = {
-	w1_baseball = { Color = rgb(245, 243, 235), Stitches = rgb(200, 30, 30) },
-	w1_tennis = { Material = Enum.Material.Fabric, Color = rgb(210, 240, 60), Stitches = rgb(250, 250, 240) },
-	w1_glow = { Material = Enum.Material.Neon, Color = rgb(120, 255, 200), Light = rgb(120, 255, 200) },
+	w1_baseball = {
+		Color = rgb(248, 246, 238),
+		Stitches = rgb(205, 30, 35),
+		Fx = { Kind = "Fire", Color = rgb(255, 110, 20), Color2 = rgb(255, 220, 90), Flame = true },
+	},
+	w1_tennis = {
+		Material = Enum.Material.Fabric,
+		Color = rgb(210, 240, 60),
+		Seam = rgb(250, 250, 240),
+		Fx = { Kind = "Fire", Color = rgb(170, 240, 40), Color2 = rgb(250, 255, 170), Flame = true },
+	},
+	w1_glow = {
+		Material = Enum.Material.Glass,
+		Color = rgb(150, 255, 215),
+		Core = rgb(90, 255, 190),
+		Light = rgb(120, 255, 200),
+		Fx = { Kind = "Sparks", Color = rgb(90, 255, 190), Color2 = rgb(220, 255, 240) },
+	},
 	w1_comet = {
 		Material = Enum.Material.Neon,
 		Color = rgb(255, 140, 40),
+		Rocks = rgb(70, 45, 35),
 		Fire = rgb(255, 120, 20),
 		Trail = rgb(255, 110, 20),
+		Fx = { Kind = "Fire", Color = rgb(255, 110, 20), Color2 = rgb(255, 230, 120), Flame = true, Always = true },
 	},
-	w2_leather = { Material = Enum.Material.Leather, Color = rgb(150, 90, 50), Stitches = rgb(245, 230, 200) },
+	w2_leather = {
+		Material = Enum.Material.Leather,
+		Color = rgb(150, 90, 50),
+		Stitches = rgb(245, 230, 200),
+		Fx = { Kind = "Fire", Color = rgb(255, 130, 40), Color2 = rgb(255, 225, 150), Flame = true },
+	},
 	w2_neon = {
 		Material = Enum.Material.Neon,
 		Color = rgb(255, 50, 200),
+		Bands = rgb(40, 10, 50),
 		Light = rgb(255, 50, 200),
 		Sparkles = rgb(255, 150, 230),
+		Fx = { Kind = "Sparks", Color = rgb(255, 50, 200), Color2 = rgb(255, 200, 245), Always = true },
 	},
 	w2_meteor = {
 		Material = Enum.Material.Basalt,
-		Color = rgb(110, 35, 20),
+		Color = rgb(75, 30, 20),
+		Rocks = rgb(50, 25, 20),
+		Cracks = rgb(255, 110, 10),
 		Fire = rgb(255, 80, 0),
 		Trail = rgb(255, 80, 0),
+		Light = rgb(255, 100, 20),
+		Fx = { Kind = "Fire", Color = rgb(255, 70, 0), Color2 = rgb(255, 200, 60), Flame = true, Always = true },
 	},
 	w3_plasmaball = {
 		Material = Enum.Material.Neon,
 		Color = rgb(180, 90, 255),
 		Shell = rgb(220, 150, 255),
+		Orbits = rgb(240, 200, 255),
 		Light = rgb(180, 90, 255),
 		Sparkles = rgb(230, 180, 255),
+		Fx = { Kind = "Plasma", Color = rgb(180, 80, 255), Color2 = rgb(245, 210, 255), Always = true },
 	},
 	w3_galaxy = {
 		Material = Enum.Material.Neon,
 		Color = rgb(35, 20, 95),
+		Stars = rgb(255, 255, 255),
+		Ring = rgb(150, 180, 255),
 		Shell = rgb(120, 160, 255),
 		Light = rgb(100, 120, 255),
 		Sparkles = rgb(255, 255, 255),
 		Trail = rgb(130, 110, 255),
+		Fx = { Kind = "Cosmic", Color = rgb(120, 100, 255), Color2 = rgb(255, 190, 255), Always = true },
 	},
 }
+
+local DEFAULT_BAT_FX: Fx = { Kind = "Sparks", Color = rgb(255, 200, 60), Color2 = rgb(255, 250, 220) }
+local DEFAULT_BALL_FX: Fx = { Kind = "Fire", Color = rgb(255, 110, 20), Color2 = rgb(255, 220, 90), Flame = true }
+
+-- Effect settings for a bat / ball id (see the Fx type above).
+function Skins.GetBatFx(id: string?): Fx
+	local style = id and BAT_STYLES[id]
+	return style and style.Fx or DEFAULT_BAT_FX
+end
+
+function Skins.GetBallFx(id: string?): Fx
+	local style = id and BALL_STYLES[id]
+	return style and style.Fx or DEFAULT_BALL_FX
+end
 
 ----------------------------------------------------------------------
 -- Helpers
@@ -423,11 +510,53 @@ Skins.BALL_SIZE = 1.2
 
 -- Returns a ball Model; its PrimaryPart is the ball itself (decorations are welded to it).
 -- Move it with model.PrimaryPart.CFrame = ... (or model:PivotTo).
+-- Point on a baseball/tennis seam (the classic curve that wraps around the ball), as a unit direction.
+local function seamDir(t: number): Vector3
+	return Vector3.new(
+		math.cos(t) + 0.45 * math.cos(3 * t),
+		math.sin(t) - 0.45 * math.sin(3 * t),
+		1.1 * math.sin(2 * t)
+	).Unit
+end
+
+-- A small bar lying on the ball surface: centered at `center`, pointing along `along`, with `normal` as its up.
+local function surfaceBar(model: Model, center: Vector3, along: Vector3, normal: Vector3, size: Vector3, props)
+	local bar = newPart(props)
+	bar.Size = size -- X = width, Y = height off the surface, Z = length (along)
+	bar.CFrame = CFrame.lookAt(center, center + along, normal)
+	bar.Parent = model
+	return bar
+end
+
+-- A circle of short segments around `axis` (through the ball center), at `radius`.
+local function circle(model: Model, axis: CFrame, radius: number, thickness: number, segments: number, props)
+	local segLen = 2 * math.pi * radius / segments * 1.08
+	for i = 1, segments do
+		local a = (i / segments) * math.pi * 2
+		local offset = Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+		local position = axis:PointToWorldSpace(offset)
+		local seg = newPart(props)
+		seg.Size = Vector3.new(thickness, thickness, segLen)
+		seg.CFrame = CFrame.lookAt(position, position + axis:VectorToWorldSpace(tangent), axis.UpVector)
+		seg.Parent = model
+	end
+end
+
+-- Returns a ball Model; its PrimaryPart is the ball itself (decorations are welded to it).
+-- Move it with model.PrimaryPart.CFrame = ... (or model:PivotTo).
 function Skins.BuildBall(def): Model
 	local style: BallStyle = BALL_STYLES[def.Id] or {}
 	local size = Skins.BALL_SIZE
+	local r = size / 2
 	local model = Instance.new("Model")
 	model.Name = "Ball"
+	-- Same "random" details every time for the same ball (shop preview = ball in flight)
+	local seed = 0
+	for i = 1, #def.Id do
+		seed = (seed * 31 + string.byte(def.Id, i)) % 1000003
+	end
+	local rng = Random.new(seed)
 
 	local ball = newPart({
 		Name = "BallCore",
@@ -436,35 +565,140 @@ function Skins.BuildBall(def): Model
 		Material = style.Material or Enum.Material.SmoothPlastic,
 		Color = style.Color or def.Color,
 		Reflectance = style.Reflectance or 0,
+		Transparency = if style.Core then 0.35 else 0,
 	})
 	ball.Parent = model
 	model.PrimaryPart = ball
 
+	-- Baseball seam: two rows of short slanted stitches forming Vs along the seam curve
 	if style.Stitches then
-		-- A baseball-style seam: a curve that wraps around the ball twice.
-		local points = 28
-		for i = 1, points do
-			local t = (i / points) * math.pi * 2
-			local dir = Vector3.new(
-				math.cos(t) + 0.45 * math.cos(3 * t),
-				math.sin(t) - 0.45 * math.sin(3 * t),
-				1.1 * math.sin(2 * t)
-			).Unit
-			local t2 = t + 0.05
-			local dir2 = Vector3.new(
-				math.cos(t2) + 0.45 * math.cos(3 * t2),
-				math.sin(t2) - 0.45 * math.sin(3 * t2),
-				1.1 * math.sin(2 * t2)
-			).Unit
-			local position = dir * (size / 2)
-			local stitch = newPart({
-				Material = Enum.Material.SmoothPlastic,
-				Color = style.Stitches,
-				Size = Vector3.new(0.06, 0.05, 0.16),
-			})
-			stitch.CFrame = CFrame.lookAt(position, position + (dir2 - dir), dir)
-			stitch.Parent = model
+		local count = 44
+		for i = 1, count do
+			local t = (i / count) * math.pi * 2
+			local dir = seamDir(t)
+			local tangent = (seamDir(t + 0.01) - seamDir(t - 0.01)).Unit
+			local side = tangent:Cross(dir).Unit
+			local p = dir * r
+			for _, sign in { 1, -1 } do
+				-- each half of the V leans back along the seam
+				local along = (side * sign * 0.8 - tangent * 0.6).Unit
+				local center = (p + side * sign * 0.055).Unit * (r + 0.005)
+				surfaceBar(model, center, along, dir, Vector3.new(0.035, 0.03, 0.1), {
+					Material = Enum.Material.SmoothPlastic,
+					Color = style.Stitches,
+				})
+			end
 		end
+	end
+
+	-- Tennis ball seam: one smooth line
+	if style.Seam then
+		local count = 56
+		for i = 1, count do
+			local t0, t1 = (i - 1) / count * math.pi * 2, i / count * math.pi * 2
+			local a, b = seamDir(t0) * r, seamDir(t1) * r
+			local dir = ((a + b) / 2).Unit
+			surfaceBar(model, dir * (r + 0.004), b - a, dir, Vector3.new(0.07, 0.03, (b - a).Magnitude + 0.02), {
+				Material = Enum.Material.SmoothPlastic,
+				Color = style.Seam,
+			})
+		end
+	end
+
+	-- Glowing core inside a see-through glass ball, with a faint inner ring
+	if style.Core then
+		local core = newPart({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size * 0.6,
+			Material = Enum.Material.Neon,
+			Color = style.Core,
+		})
+		core.Parent = model
+		circle(model, CFrame.Angles(math.rad(70), 0, math.rad(20)), r * 0.72, 0.05, 24, {
+			Material = Enum.Material.Neon,
+			Color = style.Core,
+		})
+	end
+
+	-- Rocky lumps sticking out of the surface (comet / meteor)
+	if style.Rocks then
+		for _ = 1, 14 do
+			local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)).Unit
+			local s = rng:NextNumber(0.22, 0.4)
+			local rock = newPart({
+				Material = Enum.Material.Slate,
+				Color = style.Rocks,
+				Size = Vector3.new(s, s * rng:NextNumber(0.5, 0.8), s * rng:NextNumber(0.8, 1.2)),
+			})
+			rock.CFrame = CFrame.lookAt(dir * (r - s * 0.15), dir * 2)
+				* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
+			rock.Parent = model
+		end
+	end
+
+	-- Glowing lava cracks: jagged lines across the surface
+	if style.Cracks then
+		for _ = 1, 4 do
+			local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)).Unit
+			local heading = dir:Cross(Vector3.new(rng:NextNumber(-1, 1), 1, rng:NextNumber(-1, 1))).Unit
+			for _ = 1, 5 do
+				local nextDir = (dir + heading * 0.28).Unit
+				local a, b = dir * r, nextDir * r
+				local mid = ((a + b) / 2).Unit
+				surfaceBar(model, mid * (r + 0.005), b - a, mid, Vector3.new(0.05, 0.03, (b - a).Magnitude + 0.03), {
+					Material = Enum.Material.Neon,
+					Color = style.Cracks,
+				})
+				-- wander a bit like a real crack
+				heading = (heading + mid:Cross(heading) * rng:NextNumber(-0.7, 0.7)).Unit
+				heading = (heading - nextDir * heading:Dot(nextDir)).Unit
+				dir = nextDir
+			end
+		end
+	end
+
+	-- Two crossing stripes around the ball
+	if style.Bands then
+		for _, axis in { CFrame.identity, CFrame.Angles(math.rad(90), 0, 0) } do
+			circle(model, axis, r + 0.005, 0.07, 28, { Material = Enum.Material.SmoothPlastic, Color = style.Bands })
+		end
+	end
+
+	-- Atom-like rings orbiting the ball
+	if style.Orbits then
+		for i, tilt in { 0, 60, 120 } do
+			local axis = CFrame.Angles(0, math.rad(tilt), 0) * CFrame.Angles(math.rad(75), 0, 0)
+			circle(model, axis, r * (1.45 + i * 0.05), 0.05, 30, {
+				Material = Enum.Material.Neon,
+				Color = style.Orbits,
+			})
+		end
+	end
+
+	-- Star specks
+	if style.Stars then
+		for _ = 1, 26 do
+			local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)).Unit
+			local star = newPart({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * rng:NextNumber(0.05, 0.11),
+				Material = Enum.Material.Neon,
+				Color = if rng:NextNumber() < 0.3 then Color3.fromRGB(255, 170, 240) else style.Stars,
+			})
+			star.CFrame = CFrame.new(dir * r)
+			star.Parent = model
+		end
+	end
+
+	-- Tilted planet ring (two rows of segments for a wide flat look)
+	if style.Ring then
+		local axis = CFrame.Angles(math.rad(20), 0, math.rad(25))
+		circle(model, axis, r * 1.45, 0.06, 36, { Material = Enum.Material.Neon, Color = style.Ring })
+		circle(model, axis, r * 1.62, 0.05, 40, {
+			Material = Enum.Material.Neon,
+			Color = style.Ring:Lerp(Color3.new(1, 1, 1), 0.4),
+			Transparency = 0.3,
+		})
 	end
 
 	if style.Shell then
@@ -523,7 +757,7 @@ function Skins.FillViewport(viewport: ViewportFrame, def, isBat: boolean)
 	else
 		local ball = Skins.BuildBall(def)
 		ball.Parent = viewport
-		camera.CFrame = CFrame.lookAt(Vector3.new(1.2, 0.9, 2.6), Vector3.zero)
+		camera.CFrame = CFrame.lookAt(Vector3.new(1.5, 1.1, 3.3), Vector3.zero) -- room for rings
 	end
 end
 

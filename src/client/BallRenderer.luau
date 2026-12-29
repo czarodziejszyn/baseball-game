@@ -3,9 +3,11 @@
 	Plays the whole hit for every player (client-side only, so it's smooth and cheap):
 	  1. The batter takes a stance (when they start a swing).
 	  2. The ball is tossed up in front of the batter while the batter swings.
-	  3. Contact: flash, shockwave, sparks. A PERFECT hit freezes for a moment and shakes your camera.
+	  3. Contact: flash, shockwave, sparks. A PERFECT hit freezes for a moment, shakes your camera and
+	     explodes in the style of the equipped bat (HitEffects).
 	  4. The ball flies down the field (your own manual hits get a follow camera and a live distance counter).
-	  5. Landing: distance label, dust, and a golden beam for a new record.
+	     PERFECT hits (and special balls) leave a flame / glowing streak in the ball's style.
+	  5. Landing: distance label, dust, and a golden beam for a new record. PERFECT hits crash down like a meteor.
 	Timings come from Worlds.GetHitTimeline so they match the server (which blocks the next swing until landing).
 ]]
 
@@ -22,6 +24,7 @@ local Remotes = require(Shared.Remotes)
 
 local UI = require(script.Parent.UI)
 local BatterAnimator = require(script.Parent.BatterAnimator)
+local HitEffects = require(script.Parent.HitEffects)
 
 local BallRenderer = {}
 
@@ -303,17 +306,20 @@ local function buildBall(ballId: string): (Model, BasePart)
 	local core = model.PrimaryPart :: BasePart
 	core.Anchored = true
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.45, 0)
+	a0.Position = Vector3.new(0, 0.5, 0)
 	a0.Parent = core
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -0.45, 0)
+	a1.Position = Vector3.new(0, -0.5, 0)
 	a1.Parent = core
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = a0
 	trail.Attachment1 = a1
+	trail.FaceCamera = true -- stays a wide ribbon even though the ball spins
 	trail.Lifetime = 0.6
+	trail.LightEmission = 0.6
 	trail.Color = ColorSequence.new(core:GetAttribute("TrailColor") or core.Color)
-	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.WidthScale = NumberSequence.new(1, 0.2)
 	trail.Parent = core
 	return model, core
 end
@@ -352,6 +358,7 @@ local function onBallHit(hitter: Player, info)
 	local elapsed = 0
 	local contact: Vector3? = nil -- where the bat actually met the ball
 	local land, height, flightStart
+	local flightFxAdded = false
 	local connection
 	connection = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -382,6 +389,9 @@ local function onBallHit(hitter: Player, info)
 			contact = ball.Position
 			local c = contact :: Vector3
 			impactEffect(c, perfect, info.Label)
+			if perfect then
+				HitEffects.Contact(c, info.BatId)
+			end
 			if isMine and perfect then
 				shakeUntil = os.clock() + SHAKE_TIME
 			end
@@ -405,8 +415,20 @@ local function onBallHit(hitter: Player, info)
 		end
 
 		-- 3) Flight: slow motion off the bat, then full speed with the follow camera
-		if trail then
-			trail.Enabled = true
+		if not flightFxAdded then
+			flightFxAdded = true
+			local blazing = HitEffects.AttachFlight(ball, info.BallId, perfect)
+			if trail then
+				trail.Enabled = true
+				if blazing then
+					-- match the flame colors; PERFECT hits get a thick blazing streak
+					trail.Color = ColorSequence.new(HitEffects.TrailColors(info.BallId))
+					if perfect then
+						trail.WidthScale = NumberSequence.new(1.8, 0.3)
+						trail.Lifetime = 0.8
+					end
+				end
+			end
 		end
 		local sinceLaunch = elapsed - launchAt
 		local alpha = math.min(Worlds.FlightTime(sinceLaunch) / flightDuration, 1)
@@ -433,6 +455,9 @@ local function onBallHit(hitter: Player, info)
 				then Format.Distance(info.Distance)
 				else ("%s: %s"):format(hitter.DisplayName, Format.Distance(info.Distance))
 			landingEffect(land, text, isMine)
+			if HitEffects.Landing(land, info.BallId, perfect) and isMine and perfect then
+				shakeUntil = os.clock() + SHAKE_TIME
+			end
 			local celebrate = isMine and info.NewRecord == true
 			if celebrate then
 				recordBeam(land)
