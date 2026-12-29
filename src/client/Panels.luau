@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Pets = require(Shared.Pets)
+local PetModels = require(Shared.PetModels)
 local Worlds = require(Shared.Worlds)
 local Skins = require(Shared.Skins)
 
@@ -278,12 +279,13 @@ defs.Pets = {
 
 		local grid = UI.scroller({ Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 1, -74), Parent = root })
 		UI.new("UIGridLayout", {
-			CellSize = UDim2.fromOffset(108, 132),
+			CellSize = UDim2.fromOffset(108, 150),
 			CellPadding = UDim2.fromOffset(6, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = grid,
 		})
 
+		local lastGrid = ""
 		return function(s)
 			local equippedSet = {}
 			for _, uid in s.Equipped do
@@ -316,6 +318,17 @@ defs.Pets = {
 				return a.Uid < b.Uid
 			end)
 
+			-- Only rebuild the cards (with their 3D previews) when something on them changed
+			local parts = { tostring(s.CashMultiplier) }
+			for _, pet in sorted do
+				table.insert(parts, pet.Uid .. (if equippedSet[pet.Uid] then "E" else ""))
+			end
+			local signature = table.concat(parts, ",")
+			if signature == lastGrid then
+				return
+			end
+			lastGrid = signature
+
 			UI.clear(grid)
 			for i, pet in sorted do
 				local def = Pets.ById[pet.Id]
@@ -326,28 +339,29 @@ defs.Pets = {
 						LayoutOrder = i,
 						Parent = grid,
 					}, { UI.corner(8), UI.border(Pets.RarityColor[def.Rarity], 2) })
-					UI.new("Frame", {
+					local preview = UI.new("ViewportFrame", {
 						AnchorPoint = Vector2.new(0.5, 0),
-						Position = UDim2.new(0.5, 0, 0, 6),
-						Size = UDim2.fromOffset(36, 36),
-						BackgroundColor3 = def.Color,
+						Position = UDim2.new(0.5, 0, 0, 3),
+						Size = UDim2.fromOffset(74, 56),
+						BackgroundTransparency = 1,
 						Parent = card,
-					}, { UI.round(), UI.border(Color3.new(0, 0, 0), 1.5) })
+					})
+					PetModels.FillViewport(preview, def)
 					UI.label({
-						Position = UDim2.fromOffset(4, 44),
+						Position = UDim2.fromOffset(4, 60),
 						Size = UDim2.new(1, -8, 0, 18),
 						Text = def.Name,
 						Parent = card,
 					}, { UI.textStroke(1) })
 					UI.label({
-						Position = UDim2.fromOffset(4, 62),
+						Position = UDim2.fromOffset(4, 78),
 						Size = UDim2.new(1, -8, 0, 14),
 						Text = def.Rarity,
 						TextColor3 = Pets.RarityColor[def.Rarity],
 						Parent = card,
 					})
 					UI.label({
-						Position = UDim2.fromOffset(4, 77),
+						Position = UDim2.fromOffset(4, 93),
 						Size = UDim2.new(1, -8, 0, 16),
 						Text = Format.Cash(def.Income * s.CashMultiplier) .. "/s",
 						TextColor3 = Color3.fromRGB(94, 224, 122),

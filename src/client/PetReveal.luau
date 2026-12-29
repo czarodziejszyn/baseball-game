@@ -1,7 +1,8 @@
 --[[
 	PetReveal
-	When you get a pet, a crate appears, shakes (longer for rarer pets, glowing in the rarity color),
-	bursts open, and the pet pops out with spinning light rays, its name, rarity and income.
+	When you get a pet, a big 3D baseball appears and wobbles (longer for rarer pets, glowing in the rarity
+	color), bursts open, and the 3D pet pops out turning around, with spinning light rays, its name,
+	rarity and income.
 	Reveals are queued; if several are waiting (e.g. fast swings), they play faster.
 ]]
 
@@ -12,6 +13,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Format = require(Shared.Format)
 local Pets = require(Shared.Pets)
+local PetModels = require(Shared.PetModels)
+local Skins = require(Shared.Skins)
 
 local UI = require(script.Parent.UI)
 local ClientState = require(script.Parent.ClientState)
@@ -115,45 +118,28 @@ local function play(item, fast: boolean)
 		{ UI.round() }
 	)
 
-	-- The crate
+	-- The "crate": a big 3D baseball (glowing behind it for Rare and better)
 	local crate = UI.new(
-		"Frame",
+		"ViewportFrame",
 		centered({
 			Position = UDim2.fromOffset(170, 115),
-			Size = UDim2.fromOffset(120, 120),
-			BackgroundColor3 = Color3.fromRGB(170, 115, 60),
+			Size = UDim2.fromOffset(150, 150),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(180, 180, 185),
+			LightDirection = Vector3.new(-0.5, -1, -0.7),
+			ZIndex = 2,
 			Parent = root,
-		}),
-		{
-			UI.corner(12),
-			UI.new("UIStroke", {
-				Color = if rarityIndex >= 3 then rarityColor else Color3.fromRGB(70, 45, 20),
-				Thickness = if rarityIndex >= 3 then 5 else 4,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			}),
-		}
+		})
 	)
 	local crateScale = UI.new("UIScale", { Scale = 0, Parent = crate })
-	for _, horizontal in { true, false } do
-		UI.new(
-			"Frame",
-			centered({
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = if horizontal then UDim2.new(1, 0, 0, 18) else UDim2.new(0, 18, 1, 0),
-				BackgroundColor3 = Color3.fromRGB(120, 75, 35),
-				BorderSizePixel = 0,
-				Parent = crate,
-			})
-		)
-	end
-	UI.label({
-		Text = "?",
-		Size = UDim2.fromScale(0.7, 0.7),
-		Position = UDim2.fromScale(0.15, 0.15),
-		TextColor3 = Color3.fromRGB(255, 230, 120),
-		ZIndex = 2,
-		Parent = crate,
-	}, { UI.textStroke(3) })
+	local ballCamera = Instance.new("Camera")
+	ballCamera.FieldOfView = 30
+	ballCamera.CFrame = CFrame.lookAt(Vector3.new(0.6, 0.5, -2.9), Vector3.zero)
+	ballCamera.Parent = crate
+	crate.CurrentCamera = ballCamera
+	local ballModel = Skins.BuildBall({ Id = "w1_baseball", Color = Color3.new(1, 1, 1) })
+	ballModel.Parent = crate
+	glow.Visible = rarityIndex >= 3
 
 	-- 1) Crate pops in
 	tween(crateScale, 0.25 * speed, { Scale = 1 }, Enum.EasingStyle.Back).Completed:Wait()
@@ -162,6 +148,7 @@ local function play(item, fast: boolean)
 	local shakes = if fast then 2 else 2 + rarityIndex
 	for i = 1, shakes do
 		local offset = if i % 2 == 0 then -9 else 9
+		ballModel:PivotTo(CFrame.Angles(0, i * 0.5, math.rad(offset * 2.5))) -- wobble
 		tween(crate, 0.06, { Position = UDim2.fromOffset(170 + offset, 115) }).Completed:Wait()
 	end
 	crate.Position = UDim2.fromOffset(170, 115)
@@ -187,37 +174,28 @@ local function play(item, fast: boolean)
 	rays.Visible = true
 	glow.Visible = true
 	local angle = 0
+	local petModel: Model? = nil
 	local spin = RunService.RenderStepped:Connect(function(dt)
 		angle = (angle + dt * 40) % 360
 		for i, bar in rayBars do
 			bar.Rotation = angle + (i - 1) * 30
 		end
+		if petModel then
+			petModel:PivotTo(CFrame.Angles(0, math.rad(angle), 0)) -- turntable
+		end
 	end)
 
 	local pet = UI.new(
-		"Frame",
+		"ViewportFrame",
 		centered({
 			Position = UDim2.fromOffset(170, 115),
-			Size = UDim2.fromOffset(110, 110),
-			BackgroundColor3 = def.Color,
+			Size = UDim2.fromOffset(200, 200),
+			BackgroundTransparency = 1,
 			ZIndex = 3,
 			Parent = root,
-		}),
-		{ UI.round(), UI.border(Color3.new(0, 0, 0), 3) }
+		})
 	)
-	for _, side in { -1, 1 } do
-		UI.new(
-			"Frame",
-			centered({
-				Position = UDim2.fromScale(0.5 + side * 0.18, 0.4),
-				Size = UDim2.fromOffset(16, 20),
-				BackgroundColor3 = Color3.new(0.05, 0.05, 0.05),
-				ZIndex = 4,
-				Parent = pet,
-			}),
-			{ UI.round() }
-		)
-	end
+	petModel = PetModels.FillViewport(pet, def)
 	local petScale = UI.new("UIScale", { Scale = 0, Parent = pet })
 	tween(petScale, 0.35 * speed, { Scale = 1 }, Enum.EasingStyle.Back)
 

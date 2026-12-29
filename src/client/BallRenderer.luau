@@ -25,6 +25,7 @@ local Remotes = require(Shared.Remotes)
 local UI = require(script.Parent.UI)
 local BatterAnimator = require(script.Parent.BatterAnimator)
 local HitEffects = require(script.Parent.HitEffects)
+local PetFollower = require(script.Parent.PetFollower)
 
 local BallRenderer = {}
 
@@ -391,6 +392,7 @@ local function onBallHit(hitter: Player, info)
 			impactEffect(c, perfect, info.Label)
 			if perfect then
 				HitEffects.Contact(c, info.BatId)
+				PetFollower.Cheer(hitter) -- the hitter's pets jump for joy
 			end
 			if isMine and perfect then
 				shakeUntil = os.clock() + SHAKE_TIME
