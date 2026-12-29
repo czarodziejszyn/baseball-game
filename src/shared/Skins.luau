@@ -22,11 +22,12 @@ Skins.HAND_OFFSET_R15 = Vector3.new(0, -0.2, 0)
 Skins.HAND_OFFSET_R6 = Vector3.new(0, -1, 0)
 
 -- Bat orientation in the hand (rotation only; the hand offset is added on top):
--- Idle: bat up along the forearm, resting back near the shoulder.
-Skins.GRIP_IDLE = CFrame.Angles(math.rad(25), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
--- Stance: bat pointing up and back over the shoulder (solved for the Stance pose in BatterAnimator).
+-- Idle: bat pointing forward and down, slightly out to the side (not through the arm or legs).
+Skins.GRIP_IDLE =
+	CFrame.fromMatrix(Vector3.zero, Vector3.new(0.2005, -0.3008, -0.9324), Vector3.new(-0.5172, 0.7758, -0.3615))
+-- Stance: bat pointing up and back toward the catcher, away from the body (solved for the Stance pose in BatterAnimator).
 Skins.GRIP_STANCE =
-	CFrame.fromMatrix(Vector3.zero, Vector3.new(0.1386, 0.9647, -0.2238), Vector3.new(-0.9898, 0.1422, 0))
+	CFrame.fromMatrix(Vector3.zero, Vector3.new(0.4414, 0.2606, -0.8587), Vector3.new(-0.7394, -0.4366, -0.5125))
 -- Swing: bat continues the direction of the arm (arms forward = bat forward).
 Skins.GRIP_SWING = CFrame.Angles(0, 0, math.rad(-90))
 
@@ -64,7 +65,7 @@ local rgb = Color3.fromRGB
 
 local BAT_STYLES: { [string]: BatStyle } = {
 	-- World 1: Backyard
-	w1_twig = { Material = Enum.Material.Wood, Color = rgb(120, 85, 50), Thickness = 0.26, Length = 3.6, Branch = true },
+	w1_twig = { Material = Enum.Material.Wood, Color = rgb(120, 85, 50), Thickness = 0.44, Length = 3.6, Branch = true },
 	w1_wooden = { Material = Enum.Material.Wood, Color = rgb(205, 155, 95), Grip = rgb(30, 30, 30) },
 	w1_aluminum = {
 		Material = Enum.Material.Metal,
@@ -91,7 +92,7 @@ local BAT_STYLES: { [string]: BatStyle } = {
 	w2_slugger = {
 		Material = Enum.Material.Wood,
 		Color = rgb(150, 55, 35),
-		Thickness = 0.52,
+		Thickness = 0.66,
 		Grip = rgb(240, 240, 240),
 	},
 	w2_titanium = {
@@ -260,7 +261,7 @@ end
 function Skins.BuildBat(def): Model
 	local style: BatStyle = BAT_STYLES[def.Id] or {}
 	local length = (style.Length or 4) * Skins.BAT_SCALE
-	local thick = (style.Thickness or 0.42) * Skins.BAT_SCALE
+	local thick = (style.Thickness or 0.58) * Skins.BAT_SCALE
 	local main = {
 		Material = style.Material or Enum.Material.SmoothPlastic,
 		Color = style.Color or def.Color,
@@ -272,16 +273,15 @@ function Skins.BuildBat(def): Model
 	model.Name = "BatModel"
 
 	--[[
-		Real baseball bat profile (fractions of the length):
-		  knob (flared, rounded) | thin handle 0 - 0.36 | smooth taper 0.36 - 0.68 | barrel 0.68 - 0.985 | rounded end cap
-		The handle is about 36% as thick as the barrel, like a real bat.
-		A twig (style.Branch) is just a straight stick.
+		Real baseball bat profile (fractions of the length), like a classic wooden bat:
+		  rounded knob | thin handle 0 - 0.3 | long smooth taper 0.3 - 0.68 | thick barrel 0.68 - 0.985 | rounded end cap
+		The handle is about a third as thick as the barrel, and the barrel is thick enough to read as a bat
+		from the batting camera (not a stick). A twig (style.Branch) keeps the shape but is thinner, with a stub.
 	]]
-	local isStick = style.Branch == true
-	local handleD = if isStick then thick else thick * 0.36
-	local HANDLE_END, BARREL_START, BARREL_END = 0.36, 0.68, 0.985
+	local handleD = thick * 0.34
+	local HANDLE_END, BARREL_START, BARREL_END = 0.3, 0.68, 0.985
 	local function diameterAt(fraction: number): number
-		if isStick or fraction >= BARREL_START then
+		if fraction >= BARREL_START then
 			return thick
 		elseif fraction <= HANDLE_END then
 			return handleD
@@ -301,20 +301,37 @@ function Skins.BuildBat(def): Model
 	handle.Parent = model
 	model.PrimaryPart = handle
 
+	-- Tape wrap: thin, slightly slanted darker bands along the handle (like a spiral wrap)
+	if style.Grip then
+		local h, sat, v = style.Grip:ToHSV()
+		local bandColor = Color3.fromHSV(h, sat, if v > 0.5 then v * 0.72 else math.min(v + 0.25, 1))
+		local bands = 8
+		local from, to = handleD * 0.6, length * HANDLE_END - handleD * 0.3 -- between the knob flare and the taper
+		for i = 1, bands do
+			local x = from + (to - from) * (i - 0.5) / bands
+			local band = cylinder(-0.025 * Skins.BAT_SCALE, 0.025 * Skins.BAT_SCALE, handleD * 1.08, {
+				Material = Enum.Material.Fabric,
+				Color = bandColor,
+			})
+			band.CFrame = CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, math.rad(18))
+			band.Parent = model
+		end
+	end
+
 	-- Taper: many short segments that get gradually thicker (looks smooth)
-	local segments = if isStick then 1 else 20
+	local segments = 24
 	for i = 1, segments do
 		local f0 = HANDLE_END + (BARREL_START - HANDLE_END) * (i - 1) / segments
 		local f1 = HANDLE_END + (BARREL_START - HANDLE_END) * i / segments
 		cylinder(length * f0, length * f1 + 0.01, diameterAt((f0 + f1) / 2), main).Parent = model
 	end
 
-	-- Barrel (its middle is the sweet spot)
+	-- Barrel (its middle is the sweet spot, see Worlds.ContactOffset)
 	local barrel = cylinder(length * BARREL_START, length * BARREL_END, thick, main)
 	barrel.Name = "Barrel"
 	barrel.Parent = model
 
-	-- Rounded end cap and flared knob: flattened spheres (SpecialMesh needs no uploaded asset)
+	-- Rounded end cap and knob: flattened spheres (SpecialMesh needs no uploaded asset)
 	local function ellipsoid(x: number, lengthX: number, diameter: number, props)
 		local p = newPart(props)
 		p.Size = Vector3.new(lengthX, diameter, diameter)
@@ -325,19 +342,12 @@ function Skins.BuildBat(def): Model
 		p.Parent = model
 		return p
 	end
-	ellipsoid(length * BARREL_END, thick * 0.45, thick * 0.98, main)
-	if not isStick then
-		local knobD = handleD * 1.9
-		cylinder(-knobD * 0.12, knobD * 0.05, knobD, main).Parent = model
-		ellipsoid(-knobD * 0.12, knobD * 0.3, knobD, main)
-		-- flare from the knob into the handle
-		cylinder(knobD * 0.05, knobD * 0.25, (knobD + handleD) / 2, {
-			Material = handle.Material,
-			Color = handle.Color,
-			Reflectance = handle.Reflectance,
-		}).Parent =
-			model
-	end
+	ellipsoid(length * BARREL_END, thick * 0.4, thick * 0.98, main)
+	-- Knob: a rounded disc clearly wider than the handle, with a short flare into the handle
+	local knobD = handleD * 1.75
+	cylinder(-knobD * 0.1, knobD * 0.06, knobD, main).Parent = model
+	ellipsoid(-knobD * 0.1, knobD * 0.35, knobD, main)
+	cylinder(knobD * 0.06, knobD * 0.22, (knobD + handleD) / 2, main).Parent = model
 
 	if style.Core then
 		local core = cylinder(length * 0.55, length * BARREL_END, thick * 0.45, {

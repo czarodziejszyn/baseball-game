@@ -11,8 +11,9 @@
 
 	The batter stands side-on (facing across the plate, left shoulder toward the pitching machine).
 	Poses:
-	  Idle     - arms down, bat resting up along the arm
-	  Stance   - torso wound back, hands up near the right shoulder, bat up behind the head
+	  Idle     - arms down, bat held pointing forward and down, away from the legs
+	  Stance   - torso wound back, hands up at shoulder height in front of the right shoulder,
+	             bat pointing up and back toward the catcher, clear of the head and arms
 	  Contact  - torso square to the plate, arms out, bat flat across the plate (this is where it meets the ball)
 	  Follow   - torso turned through toward the field, bat wrapped around
 
@@ -21,10 +22,11 @@
 	  arms       = how far the RIGHT arm is raised forward (0 = hanging down, 90 = straight forward)
 	  inward     = how much the right arm angles toward the middle (so the hands meet on the bat)
 	  leftArms / leftInward = the same for the left arm
-	  grip       = -1 bat resting up along the forearm (idle), 0 bat up over the shoulder (stance),
+	  grip       = -1 bat pointing forward/down (idle), 0 bat up and back (stance),
 	               1 bat continuing the line of the arms (swing)
-	Checked against a model of the default R15 rig: Stance hands ~0.7 studs apart, Contact hands ~0.35 studs
-	apart with the bat's sweet spot at Worlds.ContactOffset.
+	Checked against a model of the default R15 rig: Stance hands ~0.6 studs apart with the bat at least 0.5 studs
+	clear of the head, torso and arms (also during the whole swing), Contact hands ~0.35 studs apart with the
+	bat's sweet spot at Worlds.ContactOffset.
 ]]
 
 local Players = game:GetService("Players")
@@ -40,7 +42,7 @@ type Pose = { yaw: number, arms: number, inward: number, leftArms: number, leftI
 
 local POSES: { [string]: Pose } = {
 	Idle = { yaw = 0, arms = 0, inward = 0, leftArms = 0, leftInward = 0, grip = -1 },
-	Stance = { yaw = -30, arms = 35, inward = 45, leftArms = 50, leftInward = 75, grip = 0 },
+	Stance = { yaw = -30, arms = 80, inward = 25, leftArms = 80, leftInward = 60, grip = 0 },
 	Contact = { yaw = 0, arms = 72, inward = 45, leftArms = 72, leftInward = 55, grip = 1 },
 	Follow = { yaw = 100, arms = 85, inward = 30, leftArms = 85, leftInward = 50, grip = 1 },
 }

@@ -206,13 +206,13 @@ end
 	TV camera TUNING. Offsets are in the batter's own frame, measured from the contact point:
 	  X = to the batter's right (toward the catcher), Y = up, Z = behind the batter (negative = in front of them).
 	Default: behind the batter and off to his right, so you see his back and right shoulder.
-	The batter (with the whole raised bat) is in the left third of the screen, the contact point just left of center,
-	and the right side of the screen is free for the swing UI.
+	The batter (with the whole raised bat) stands in the left part of the screen and the contact point is just
+	left of center, so the swing UI at the bottom center covers neither.
 ]]
-local TV_CAMERA_OFFSET = Vector3.new(12, 4, 8)
-local TV_LOOK_OFFSET = Vector3.new(4, 0.8, -1) -- aim to the right of the contact point, so the batter sits on the left
-local TV_FOV = 60
-local SLOWMO_FOV = 48 -- zooms in during the slow motion
+local TV_CAMERA_OFFSET = Vector3.new(14, 5, 7)
+local TV_LOOK_OFFSET = Vector3.new(5, 1.2, -1) -- aim to the right of the contact point, so the batter sits on the left
+local TV_FOV = 62
+local SLOWMO_FOV = 50 -- zooms in during the slow motion
 
 local camMode: "none" | "batting" | "follow" = "none"
 local camBattingOrigin: Vector3? = nil

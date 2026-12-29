@@ -82,11 +82,11 @@ local function buildGui()
 		Parent = gui,
 	})
 
-	-- On the right side of the screen, so the batter (left) and the hitting spot (center) stay visible
+	-- Bottom center of the screen (the batting camera keeps the batter on the left, clear of it)
 	container = UI.new("Frame", {
 		Name = "SwingUI",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -70, 0.55, 0),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -140),
 		Size = UDim2.new(0, BALL_SIZE + 90, 0, BALL_SIZE + 50),
 		BackgroundTransparency = 1,
 		Visible = false,
