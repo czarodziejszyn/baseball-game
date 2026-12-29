@@ -4,3 +4,10 @@
 *.rbxlx.lock
 roblox.yml
 sourcemap.json
+
+# pet preview harness outputs
+tools/pet-preview/Pets.luau
+tools/pet-preview/PetModels.luau
+tools/pet-preview/*.jsonl
+tools/pet-preview/*.png
+__pycache__/

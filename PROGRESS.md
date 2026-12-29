@@ -1,0 +1,90 @@
+# Progress & handoff
+
+Status of the Baseball Simulator as of **2026-12-29**, for picking up in a new session.
+Read this together with `README.md` (setup, core loop, where things are).
+
+## How code gets to the game
+
+- Development happens in `~/baseball-game` (git, branch `main`).
+- After each change set: commit, then `git bundle create ~/baseball-game.bundle main` (full history).
+- The user applies it in their own copy with `git pull /path/to/baseball-game.bundle main` and syncs with Rojo.
+- Nothing can be run in Roblox from the dev machine. Verification available here:
+  - `stylua src` (format), `rojo build -o test.rbxl` (project builds)
+  - `selene` with a temporary `std = "luau"` config (the Roblox std can't be downloaded offline):
+    only "undefined variable" errors for Roblox globals are expected
+  - **Pet preview harness** in `tools/pet-preview/` (Lune + Python): runs the real `PetModels.luau`
+    and renders pets to PNG. See `tools/pet-preview/README.md`.
+
+## Done (newest first)
+
+| Commit | What |
+|---|---|
+| `2244d4d` | Pet markings painted flush on the skin (ray-traced onto the body ellipsoids), natural hind legs, darker kitten stripes |
+| `55230c7` | Movement locked from SWING until the follow-through ends; server always snaps the batter onto the spot; **Cancel swing** (button, Q, gamepad B, `SwingCancel` remote); **realistic pets** rebuilt (species presets, jointed legs, muzzles, eyes with iris/pupil/lid, fur, birds/crab/turtle/lizard detail), far pets culled |
+| `ff27235` | 3D pets (first, chibi version), rarity effects (sparkles / glow / halo / orbs), follower animations (hop, wag, fly, cheer on PERFECT), 3D baseball reveal, 3D previews in the Pets panel |
+| `50f2b66` | Six bugs from the test session: full inventory sells the weakest unequipped pet instead of the new one; test mode / Studio save to separate DataStores (real store bumped to `v2`); abandoned swings expire so Auto Swing keeps running AFK; travelling cancels the swing (no world-switch exploit); no lane leak when leaving during load; pets line up inside the own lane while batting |
+| `e727203` | Themed worlds (Backyard / Sandlot / Stadium) with scenery, a different ball machine per world, pentagon plates + batter's boxes, atmosphere/bloom lighting. `MapBuilder` became a folder |
+| `d6e3d80` | Detailed ball skins; PERFECT contact explosion per **bat**; flame/streak trail and meteor landing per **ball** (`client/HitEffects.luau`, `Fx` fields in `Skins.luau`) |
+| `40ae9c7` | Bug: only the bat's handle followed the hand (WeldConstraints created outside the world). Now classic `Weld`s with explicit C0 |
+| `813e0fa` | Longer, realistic bats with taped grips |
+| `293935a` | Swing UI back at bottom center, camera frames the batter on the left, bat kept out of the body in stance |
+| earlier | Core game, skins, test mode, TV batting camera + slow motion, realistic distance scale (see `git log`) |
+
+The user has approved: bat look and position, character/camera position, ball skins + hit effects, the world
+scenery, and World 2 pets. The last pet round (flush markings, hind legs) was sent but **not yet reviewed in game**.
+
+## Where the new systems live
+
+| Area | Files |
+|---|---|
+| Bats / balls look, effect settings (`Fx`) | `src/shared/Skins.luau` |
+| Hit effects (contact explosion, flight flame, meteor landing) | `src/client/HitEffects.luau`, called from `src/client/BallRenderer.luau` |
+| Batting camera, pitch, flight | `src/client/BallRenderer.luau` (camera tuning constants `TV_CAMERA_OFFSET` etc.) |
+| Batter animation + grip angles | `src/client/BatterAnimator.luau`, grips in `Skins.luau` (`GRIP_IDLE/STANCE/SWING`) |
+| Swing UI, movement lock, cancel | `src/client/SwingController.luau` |
+| Swing server logic (pending swings, expiry, cancel, auto swing) | `src/server/SwingService.luau` |
+| Maps | `src/server/MapBuilder/` - `init.luau` (field, zones, plates, walls, lighting), `Themes.luau` (scenery per `Theme.Style`), `Dispensers.luau` (ball machines), `Props.luau` (trees, houses, fences, cars, bleachers...) |
+| Pet models | `src/shared/PetModels.luau` - `SPECIES` presets, `LOOKS` per pet id, body plans (`quadruped`, `rabbit`, `rodent`, `bird`, `crab`, `turtle`, `lizard`), markings (`surfaceHit`, `skinPatch`, `bodyStripe`), rarity effects |
+| Pets in the world | `src/client/PetFollower.luau` (follow/batting slots, hop/fly/wag, cheer, distance culling) |
+| Pet reveal / inventory | `src/client/PetReveal.luau`, `src/client/Panels.luau` (Pets panel) |
+| Saves | `src/server/DataService.luau` (`Config.DataStoreName` = `..._v2`; `_TestMode` / `_Studio` suffixes) |
+
+Geometry facts worth knowing (all measured from the R15 model used for the grips/camera):
+- Batter faces world -X; contact point = batting spot + `Worlds.ContactOffset` (`-5.24, -1.49, 3.53`);
+  the pitch comes from +Z (`Worlds.PitchOffset`). Lanes are 12 studs apart in X.
+- Bats: 7.2 studs (`Length` 4.8 × `BAT_SCALE` 1.5), sweet spot = middle of the part named `Barrel`.
+  Changing bat length means recomputing `ContactOffset` (see commit `813e0fa`).
+- Keep map X = 75..100 clear on both sides (zone signs, distance markers) and nothing tall over the
+  field / batting area (cameras look through there).
+
+## To do next
+
+### Waiting on the user
+- Review the latest pets in game (or `~/Pictures/pet_previews/*.png`, regenerate with `tools/pet-preview`)
+  and list which ones to redo. Each pet = one entry in `LOOKS` in `PetModels.luau`.
+
+### Roadmap (agreed order: pets -> sound -> the rest)
+1. **Sound** - bat crack by hit quality, crowd in the Stadium, whoosh/explosion for the effects, UI clicks,
+   music per world. Needs Roblox audio IDs: wire everything with clearly marked placeholder IDs, the user
+   picks sounds from the Creator Store.
+2. **UI polish** - consistent styled panels (HUD, Shop, Pets, Store), rarity-colored cards, open/close
+   animations, check on phone screens.
+3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
+   rebirth (permanent multiplier), global leaderboards on boards in each world.
+4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,
+   luck boosts), ProfileStore or session locking for saves, more server-side anti-cheat checks.
+5. **More content** - World 4 (beach / city rooftop / Moon ideas) with its own theme, machine, bats,
+   balls, pets. New worlds: add to `Worlds.luau` with a `Theme.Style`, a theme function in `Themes.luau`,
+   a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
+
+### Unverified in game / watch list
+- Particle textures use built-in `rbxasset://textures/particles/{fire_main,smoke_main,sparkles_main}.dds`
+  (effects, pet flames). If they don't show, swap the paths in `HitEffects.luau` / `PetModels.luau`.
+- Performance: pets are 29-191 parts (avg ~84); 6 per player. Culled beyond 220 studs
+  (`DRAW_DISTANCE` in `PetFollower.luau`). Pets panel builds a 3D preview per card (only rebuilt when
+  pets/equips change) - if slow with 100 pets, render previews only for visible cards.
+- Map: Atmosphere `Density` 0.27 (`setupLighting` in `MapBuilder/init.luau`) may be too hazy; Backyard
+  world sign may cover upper house windows; stadium crowd ~1400 parts.
+- Auto Swing still animates the character even if the player walks (only manual swings lock movement).
+- Old saves: the real DataStore moved from `_v1` (contains test-mode cash) to `_v2`, so everyone starts
+  fresh. Changing the name back restores v1.
