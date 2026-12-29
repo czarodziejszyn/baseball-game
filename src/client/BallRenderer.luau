@@ -100,6 +100,47 @@ local function restoreCamera(token: number)
 	end
 end
 
+-- How long a ball is in the air. Also used to time the pet reveal / record banner to the landing.
+function BallRenderer.GetFlightDuration(originZ: number, landZ: number): number
+	local distanceStuds = landZ - (originZ + 3)
+	return math.clamp(0.8 + distanceStuds / 320, 0.8, 3.2)
+end
+
+-- Tall golden light beam + sparkles where a record-breaking ball landed.
+local function recordBeam(position: Vector3)
+	local beam = Instance.new("Part")
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CastShadow = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = Color3.fromRGB(255, 200, 40)
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Size = Vector3.new(120, 3, 3) -- cylinder length is along X, so rotate it upright
+	beam.CFrame = CFrame.new(position + Vector3.new(0, 60, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	beam.Transparency = 0.2
+	beam.Parent = folder
+
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Rate = 0
+	sparkles.Lifetime = NumberRange.new(1, 1.6)
+	sparkles.Speed = NumberRange.new(15, 30)
+	sparkles.SpreadAngle = Vector2.new(180, 180)
+	sparkles.Size = NumberSequence.new(0.8, 0)
+	sparkles.LightEmission = 1
+	sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 150, 0))
+	sparkles.Parent = beam
+	sparkles:Emit(60)
+
+	TweenService:Create(beam, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Size = Vector3.new(120, 6, 6) }):Play()
+	task.delay(1.6, function()
+		local fade = TweenService:Create(beam, TweenInfo.new(0.8), { Transparency = 1, Size = Vector3.new(120, 1, 1) })
+		fade:Play()
+		fade.Completed:Wait()
+		beam:Destroy()
+	end)
+end
+
 local function onBallHit(hitter: Player, info)
 	if typeof(info) ~= "table" or typeof(info.Origin) ~= "Vector3" then
 		return
@@ -110,7 +151,7 @@ local function onBallHit(hitter: Player, info)
 	local start = info.Origin + Vector3.new(0.8, -0.5, 3)
 	local land = Vector3.new(info.Origin.X, 0.75, info.LandZ)
 	local distanceStuds = land.Z - start.Z
-	local duration = math.clamp(0.8 + distanceStuds / 320, 0.8, 3.2)
+	local duration = BallRenderer.GetFlightDuration(info.Origin.Z, info.LandZ)
 	local height = 6 + distanceStuds * 0.3
 
 	local ball = Instance.new("Part")
@@ -157,7 +198,12 @@ local function onBallHit(hitter: Player, info)
 				then Format.Distance(info.Distance)
 				else ("%s: %s"):format(hitter.DisplayName, Format.Distance(info.Distance))
 			landingLabel(land, text, isMine)
-			task.delay(0.8, function()
+			local celebrate = isMine and info.NewRecord == true
+			if celebrate then
+				recordBeam(land)
+			end
+			-- Linger a bit longer on a record so you can see the beam.
+			task.delay(if celebrate then 1.8 else 0.8, function()
 				ball:Destroy()
 				if token ~= 0 then
 					restoreCamera(token)

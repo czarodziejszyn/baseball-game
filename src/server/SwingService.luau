@@ -80,11 +80,16 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 
 	Stats.Sync(player)
 
+	-- Celebrate records, but not the very first hit in a world (that's always a "record").
+	local celebrate = newBest and previousBest > 0
+
 	local origin = WorldService.GetBattingCFrame(player).Position
+	local landZ = Worlds.DistanceToStuds(world, distance)
 	Remotes.BallHit:FireAllClients(player, {
 		WorldId = world.Id,
 		Origin = origin,
-		LandZ = Worlds.DistanceToStuds(world, distance),
+		LandZ = landZ,
+		NewRecord = celebrate,
 		Distance = distance,
 		BallId = data.EquippedBall,
 		Label = evaluation.Label,
@@ -102,7 +107,11 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 		Streak = if manual then streaks[player] or 0 else 0,
 		StreakBonus = streakBonus,
 		NewBest = newBest,
+		NewRecord = celebrate,
+		PreviousBest = previousBest,
 		PassedWall = passedWall,
+		OriginZ = origin.Z,
+		LandZ = landZ,
 		Pet = award,
 	}
 end

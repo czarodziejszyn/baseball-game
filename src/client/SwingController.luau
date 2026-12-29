@@ -24,6 +24,9 @@ local Remotes = require(Shared.Remotes)
 local UI = require(script.Parent.UI)
 local Notifications = require(script.Parent.Notifications)
 local ClientState = require(script.Parent.ClientState)
+local PetReveal = require(script.Parent.PetReveal)
+local RecordBanner = require(script.Parent.RecordBanner)
+local BallRenderer = require(script.Parent.BallRenderer)
 
 local SwingController = {}
 
@@ -54,6 +57,7 @@ local clicks = {}
 local renderConnection: RBXScriptConnection? = nil
 local swingId = 0
 local resultCounter = 0
+local beforeSwing: (() -> string?)? = nil
 
 local function buildGui()
 	gui = UI.new("ScreenGui", {
@@ -225,7 +229,8 @@ local function showResult(result)
 		result.Zone,
 		if result.NewBest then "  •  NEW BEST!" else ""
 	)
-	resultPet.Text = (if result.Pet.Sold then "" else "NEW PET: ") .. petLine(result.Pet)
+	-- Kept pets are revealed from a crate when the ball lands, so only sold pets are listed here.
+	resultPet.Text = if result.Pet.Sold then petLine(result.Pet) else ""
 
 	resultFrame.Visible = true
 	resultFrame.Position = UDim2.new(0.5, 0, 0, 90)
@@ -240,22 +245,37 @@ local function showResult(result)
 			resultFrame.Visible = false
 		end
 	end)
+end
 
-	if result.PassedWall then
-		local data = ClientState.Data
-		local world = data and Worlds.ById[data.CurrentWorld]
-		local nextWorld = world and Worlds.ById[world.Id + 1]
-		if nextWorld then
-			Notifications.Show(
-				("You hit past the wall! %s can now be unlocked (Worlds menu)."):format(nextWorld.Name),
-				"Success"
+-- Record banner + pet crate reveal, timed to when the ball lands.
+-- `revealAll`: manual swings reveal every kept pet; auto swings only reveal Rare+ or new discoveries.
+local function celebrateOnLanding(result, revealAll: boolean)
+	local delay = 0.8
+	if type(result.OriginZ) == "number" and type(result.LandZ) == "number" then
+		delay = BallRenderer.GetFlightDuration(result.OriginZ, result.LandZ)
+	end
+	task.delay(delay, function()
+		if result.PassedWall then
+			local data = ClientState.Data
+			local world = data and Worlds.ById[data.CurrentWorld]
+			local nextWorld = world and Worlds.ById[world.Id + 1]
+			RecordBanner.Show(
+				result.Distance,
+				result.PreviousBest or 0,
+				if nextWorld then nextWorld.Name else "More worlds soon"
 			)
+		elseif result.NewRecord then
+			RecordBanner.Show(result.Distance, result.PreviousBest or 0, nil)
 		end
-	end
-	local def = Pets.ById[result.Pet.PetId]
-	if def and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Legendary then
-		Notifications.Show(("WOW! You found a %s %s!"):format(def.Rarity, def.Name), "Rare")
-	end
+
+		local def = Pets.ById[result.Pet.PetId]
+		local worthShowing = revealAll
+			or result.Pet.NewDiscovery
+			or (def ~= nil and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Rare)
+		if worthShowing then
+			PetReveal.Show(result.Pet)
+		end
+	end)
 end
 
 local function setLine(line: Frame, horizontalLine: boolean, value: number)
@@ -308,6 +328,7 @@ local function finishSwing()
 		setLine(vLine, false, result.H)
 		stageLabel.Text = result.Label .. "!"
 		showResult(result)
+		celebrateOnLanding(result, true)
 	end
 
 	local thisSwing = swingId
@@ -329,6 +350,15 @@ local function onClick()
 		return -- ignore accidental double clicks
 	end
 	clicks[stage] = t
+	-- Freeze the bar/line exactly at the value that counts, so what you see is what you get.
+	local p = params :: SwingMath.Params
+	if stage == 1 then
+		powerFill.Size = UDim2.fromScale(1, SwingMath.PowerAt(p, t))
+	elseif stage == 2 then
+		setLine(hLine, true, SwingMath.VerticalAt(p, t - clicks[1]))
+	elseif stage == 3 then
+		setLine(vLine, false, SwingMath.HorizontalAt(p, t - clicks[2]))
+	end
 	stage += 1
 	if stage == 2 then
 		hLine.Visible = true
@@ -363,8 +393,19 @@ local function render()
 	end
 end
 
+-- Runs right before every swing (e.g. to close open menus).
+-- If it returns a message, the swing is cancelled and the message is shown.
+function SwingController.SetBeforeSwing(callback: () -> string?)
+	beforeSwing = callback
+end
+
 function SwingController.StartSwing()
 	if swinging then
+		return
+	end
+	local blockedMessage = beforeSwing and beforeSwing()
+	if blockedMessage then
+		Notifications.Show(blockedMessage, "Info")
 		return
 	end
 	swinging = true
@@ -425,13 +466,7 @@ function SwingController.Start()
 
 	Remotes.AutoResult.OnClientEvent:Connect(function(result)
 		autoLabel.Text = ("AUTO: %s → %s"):format(Format.Distance(result.Distance), petLine(result.Pet))
-		local def = Pets.ById[result.Pet.PetId]
-		if def and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Legendary then
-			Notifications.Show(("WOW! Auto swing found a %s %s!"):format(def.Rarity, def.Name), "Rare")
-		end
-		if result.PassedWall then
-			Notifications.Show("You hit past the wall! A new world can be unlocked (Worlds menu).", "Success")
-		end
+		celebrateOnLanding(result, false)
 	end)
 end
 

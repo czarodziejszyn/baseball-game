@@ -565,6 +565,10 @@ function Panels.Open(name: string)
 	end
 end
 
+function Panels.IsOpen(): boolean
+	return currentName ~= nil
+end
+
 function Panels.Toggle(name: string)
 	if currentName == name then
 		Panels.Close()

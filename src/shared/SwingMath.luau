@@ -3,7 +3,7 @@
 	The math behind the 3-click swing. Used by BOTH the client (to draw the bars)
 	and the server (to decide how good the swing was), so they always agree.
 
-	Click 1 - Power:  a bar fills 0 -> 1, then drops back to 0 and fills again. You want to click when it's full.
+	Click 1 - Power:  a bar goes up 0 -> 1 and back down to 0, over and over. You want to click when it's full.
 	Click 2 - Vertical aim:   a horizontal line sweeps up and down over the ball. You want the middle.
 	Click 3 - Horizontal aim: a vertical line sweeps left and right over the ball. You want the middle.
 
@@ -49,8 +49,9 @@ function SwingMath.Triangle(x: number): number
 	return 3 - 4 * f
 end
 
+-- Ping-pong 0 -> 1 -> 0. Starts empty at t = 0. Near the top, a slightly late click still gives ~full power.
 function SwingMath.PowerAt(params: Params, t: number): number
-	return SwingMath.Sawtooth(t * params.PowerSpeed)
+	return (SwingMath.Triangle(t * params.PowerSpeed) + 1) / 2
 end
 
 function SwingMath.VerticalAt(params: Params, tSinceClick1: number): number

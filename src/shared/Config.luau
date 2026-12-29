@@ -71,13 +71,14 @@ Config.GamePasses = {
 }
 
 Config.Swing = {
-	-- Power bar: fills from 0 to 1, then drops back to 0. Cycles per second.
-	PowerCyclesPerSecond = 0.7,
+	-- Power bar: goes up 0 -> 1 and back down 1 -> 0 (ping-pong). Full up-and-down trips per second.
+	-- (It used to snap from full straight to 0, so a click a few milliseconds late at the top gave ~0 power.)
+	PowerCyclesPerSecond = 0.42,
 	-- Aim lines: sweep from one edge of the ball to the other and back. Full round trips per second.
 	AimCyclesPerSecond = 0.5,
 
 	-- Power: clicking at >= this fill counts as PERFECT power.
-	PerfectPowerThreshold = 0.93,
+	PerfectPowerThreshold = 0.94,
 	PerfectPowerMultiplier = 1.1,
 	MinPowerMultiplier = 0.15, -- the worst power click still gives this much
 

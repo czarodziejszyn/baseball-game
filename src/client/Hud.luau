@@ -137,6 +137,14 @@ function Hud.Start()
 	end)
 
 	Panels.Start(gui)
+
+	-- Pressing SWING (or E) with a menu open closes the menu and swings.
+	SwingController.SetBeforeSwing(function()
+		if Panels.IsOpen() then
+			Panels.Close()
+		end
+		return nil
+	end)
 end
 
 return Hud
