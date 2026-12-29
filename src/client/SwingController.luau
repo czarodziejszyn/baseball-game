@@ -1,0 +1,438 @@
+--[[
+	SwingController
+	The 3-click swing UI:
+	  1. Power bar fills up, then drops to 0 -> click when it's FULL.
+	  2. A horizontal line sweeps up/down over the ball -> click when it's in the middle.
+	  3. A vertical line sweeps left/right over the ball -> click when it's in the middle.
+	Start a swing with the SWING button or the E key. Click / tap / Space for the 3 clicks.
+]]
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Format = require(Shared.Format)
+local Pets = require(Shared.Pets)
+local Worlds = require(Shared.Worlds)
+local SwingMath = require(Shared.SwingMath)
+local Remotes = require(Shared.Remotes)
+
+local UI = require(script.Parent.UI)
+local Notifications = require(script.Parent.Notifications)
+local ClientState = require(script.Parent.ClientState)
+
+local SwingController = {}
+
+local player = Players.LocalPlayer
+
+local LABEL_COLORS = {
+	PERFECT = Color3.fromRGB(255, 205, 40),
+	GREAT = Color3.fromRGB(90, 230, 110),
+	GOOD = Color3.fromRGB(255, 255, 255),
+	WEAK = Color3.fromRGB(170, 170, 180),
+	AUTO = Color3.fromRGB(150, 200, 255),
+}
+
+local BALL_SIZE = 200
+
+-- UI references
+local gui, overlay, container, stageLabel
+local powerFill, ballFrame, hLine, vLine
+local resultFrame, resultTitle, resultDistance, resultPet
+local autoLabel
+
+-- Swing state
+local swinging = false
+local stage = 0
+local params: SwingMath.Params? = nil
+local startClock = 0
+local clicks = {}
+local renderConnection: RBXScriptConnection? = nil
+local swingId = 0
+local resultCounter = 0
+
+local function buildGui()
+	gui = UI.new("ScreenGui", {
+		Name = "Swing",
+		ResetOnSpawn = false,
+		DisplayOrder = 20,
+		IgnoreGuiInset = true,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	-- Invisible full-screen button: while swinging, a click/tap anywhere counts.
+	overlay = UI.new("TextButton", {
+		Name = "ClickCatcher",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		Visible = false,
+		ZIndex = 10, -- on top (it's invisible) so it always receives the clicks
+		Parent = gui,
+	})
+
+	container = UI.new("Frame", {
+		Name = "SwingUI",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -140),
+		Size = UDim2.new(0, BALL_SIZE + 90, 0, BALL_SIZE + 50),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 2,
+		Parent = gui,
+	})
+
+	stageLabel = UI.label({
+		Size = UDim2.new(1, 60, 0, 34),
+		Position = UDim2.new(0, -30, 0, 0),
+		Text = "",
+		ZIndex = 3,
+		Parent = container,
+	}, { UI.textStroke(2) })
+
+	-- Power bar (left)
+	local bar = UI.new("Frame", {
+		Name = "PowerBar",
+		Position = UDim2.new(0, 0, 0, 44),
+		Size = UDim2.new(0, 40, 0, BALL_SIZE),
+		BackgroundColor3 = UI.Theme.Background,
+		ZIndex = 3,
+		Parent = container,
+	}, { UI.corner(8), UI.border(Color3.new(0, 0, 0), 3) })
+	UI.new("Frame", { -- perfect zone at the top
+		Name = "PerfectZone",
+		Size = UDim2.fromScale(1, 1 - Config.Swing.PerfectPowerThreshold),
+		BackgroundColor3 = UI.Theme.Accent,
+		BackgroundTransparency = 0.35,
+		ZIndex = 5,
+		Parent = bar,
+	}, { UI.corner(8) })
+	powerFill = UI.new("Frame", {
+		Name = "Fill",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = UI.Theme.Red,
+		ZIndex = 4,
+		Parent = bar,
+	}, { UI.corner(8) })
+
+	-- Ball (right) with target rings
+	ballFrame = UI.new("Frame", {
+		Name = "Ball",
+		Position = UDim2.new(0, 70, 0, 44),
+		Size = UDim2.fromOffset(BALL_SIZE, BALL_SIZE),
+		BackgroundColor3 = Color3.fromRGB(250, 248, 240),
+		ZIndex = 3,
+		Parent = container,
+	}, { UI.round(), UI.border(Color3.fromRGB(200, 40, 40), 3) })
+	local function ring(radius: number, color: Color3, transparency: number)
+		UI.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(radius * 2, radius * 2),
+			BackgroundColor3 = color,
+			BackgroundTransparency = transparency,
+			ZIndex = 4,
+			Parent = ballFrame,
+		}, { UI.round() })
+	end
+	ring(Config.Swing.GreatContactRadius, UI.Theme.Green, 0.75)
+	ring(Config.Swing.PerfectContactRadius, UI.Theme.Accent, 0.2)
+
+	hLine = UI.new("Frame", {
+		Name = "VerticalAim",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(1, 20, 0, 4),
+		BackgroundColor3 = Color3.fromRGB(30, 30, 30),
+		ZIndex = 6,
+		Visible = false,
+		Parent = ballFrame,
+	})
+	vLine = UI.new("Frame", {
+		Name = "HorizontalAim",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(0, 4, 1, 20),
+		BackgroundColor3 = Color3.fromRGB(30, 30, 30),
+		ZIndex = 6,
+		Visible = false,
+		Parent = ballFrame,
+	})
+
+	-- Result popup (top center)
+	resultFrame = UI.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 110),
+		Size = UDim2.new(0, 460, 0, 130),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = gui,
+	}, { UI.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Center) })
+	resultTitle = UI.label(
+		{ Size = UDim2.new(1, 0, 0, 50), LayoutOrder = 1, Parent = resultFrame },
+		{ UI.textStroke(3) }
+	)
+	resultDistance = UI.label(
+		{ Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 2, Parent = resultFrame },
+		{ UI.textStroke(2) }
+	)
+	resultPet = UI.label({
+		Size = UDim2.new(1, 0, 0, 30),
+		LayoutOrder = 3,
+		RichText = true,
+		Parent = resultFrame,
+	}, { UI.textStroke(2) })
+
+	-- Auto swing feed (small line above the swing button)
+	autoLabel = UI.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -112),
+		Size = UDim2.new(0, 420, 0, 22),
+		Text = "",
+		RichText = true,
+		Parent = gui,
+	}, { UI.textStroke(1.5) })
+end
+
+local function petLine(petResult): string
+	local def = Pets.ById[petResult.PetId]
+	if not def then
+		return ""
+	end
+	local color = UI.hex(Pets.RarityColor[def.Rarity])
+	local name = ('<font color="%s">%s (%s)</font>'):format(color, def.Name, def.Rarity)
+	local discovery = if petResult.NewDiscovery then " ★NEW" else ""
+	if petResult.Sold then
+		local why = if petResult.SoldReason == "Full" then "inventory full, sold" else "sold"
+		return ("%s%s - %s +%s"):format(name, discovery, why, Format.Cash(petResult.SoldFor))
+	end
+	return ("%s%s  %s/s"):format(name, discovery, Format.Cash(def.Income))
+end
+
+local function showResult(result)
+	local title = result.Label .. "!"
+	if result.Streak and result.Streak >= 2 then
+		title ..= ("  x%d STREAK (+%d%%)"):format(result.Streak, math.floor(result.StreakBonus * 100 + 0.5))
+	end
+	resultTitle.Text = title
+	resultTitle.TextColor3 = LABEL_COLORS[result.Label] or UI.Theme.Text
+	resultDistance.Text = ("%s  •  Zone %d%s"):format(
+		Format.Distance(result.Distance),
+		result.Zone,
+		if result.NewBest then "  •  NEW BEST!" else ""
+	)
+	resultPet.Text = (if result.Pet.Sold then "" else "NEW PET: ") .. petLine(result.Pet)
+
+	resultFrame.Visible = true
+	resultFrame.Position = UDim2.new(0.5, 0, 0, 90)
+	TweenService:Create(resultFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
+		Position = UDim2.new(0.5, 0, 0, 110),
+	}):Play()
+
+	resultCounter += 1
+	local thisResult = resultCounter
+	task.delay(2.5, function()
+		if resultCounter == thisResult then
+			resultFrame.Visible = false
+		end
+	end)
+
+	if result.PassedWall then
+		local data = ClientState.Data
+		local world = data and Worlds.ById[data.CurrentWorld]
+		local nextWorld = world and Worlds.ById[world.Id + 1]
+		if nextWorld then
+			Notifications.Show(
+				("You hit past the wall! %s can now be unlocked (Worlds menu)."):format(nextWorld.Name),
+				"Success"
+			)
+		end
+	end
+	local def = Pets.ById[result.Pet.PetId]
+	if def and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Legendary then
+		Notifications.Show(("WOW! You found a %s %s!"):format(def.Rarity, def.Name), "Rare")
+	end
+end
+
+local function setLine(line: Frame, horizontalLine: boolean, value: number)
+	-- value: -1..1. For the horizontal line, +1 = top. For the vertical line, +1 = right.
+	if horizontalLine then
+		line.Position = UDim2.fromScale(0.5, 0.5 - value * 0.5)
+	else
+		line.Position = UDim2.fromScale(0.5 + value * 0.5, 0.5)
+	end
+end
+
+local STAGE_TEXT = {
+	"1/3  Click when the power bar is FULL!",
+	"2/3  Stop the line in the MIDDLE!",
+	"3/3  Stop the line in the MIDDLE!",
+}
+
+local function endSwing()
+	swinging = false
+	stage = 0
+	params = nil
+	overlay.Visible = false
+	ContextActionService:UnbindAction("SwingClick")
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+end
+
+local function finishSwing()
+	local p = params
+	if not p then
+		return
+	end
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+	overlay.Visible = false
+	ContextActionService:UnbindAction("SwingClick")
+	stageLabel.Text = "..."
+
+	local result = Remotes.SubmitSwing:InvokeServer(p.Token, clicks[1], clicks[2], clicks[3])
+	if type(result) ~= "table" or result.Error then
+		Notifications.Show(if type(result) == "table" then result.Error else "Swing failed", "Error")
+	else
+		-- Show the server's verdict on the UI (should match what the player saw).
+		powerFill.Size = UDim2.fromScale(1, result.Power)
+		setLine(hLine, true, result.V)
+		setLine(vLine, false, result.H)
+		stageLabel.Text = result.Label .. "!"
+		showResult(result)
+	end
+
+	local thisSwing = swingId
+	task.delay(0.7, function()
+		if swingId == thisSwing then
+			container.Visible = false
+		end
+	end)
+	endSwing()
+end
+
+local function onClick()
+	if not swinging or not params or stage < 1 or stage > 3 then
+		return
+	end
+	local t = os.clock() - startClock
+	local previous = clicks[stage - 1] or 0
+	if t - previous < Config.Swing.MinClickGap then
+		return -- ignore accidental double clicks
+	end
+	clicks[stage] = t
+	stage += 1
+	if stage == 2 then
+		hLine.Visible = true
+	elseif stage == 3 then
+		vLine.Visible = true
+	end
+	if stage > 3 then
+		finishSwing()
+	else
+		stageLabel.Text = STAGE_TEXT[stage]
+	end
+end
+
+local function render()
+	local p = params
+	if not p then
+		return
+	end
+	local t = os.clock() - startClock
+	if t > Config.Swing.MaxSwingDuration - 1 then
+		Notifications.Show("Swing timed out", "Error")
+		container.Visible = false
+		endSwing()
+		return
+	end
+	if stage == 1 then
+		powerFill.Size = UDim2.fromScale(1, SwingMath.PowerAt(p, t))
+	elseif stage == 2 then
+		setLine(hLine, true, SwingMath.VerticalAt(p, t - clicks[1]))
+	elseif stage == 3 then
+		setLine(vLine, false, SwingMath.HorizontalAt(p, t - clicks[2]))
+	end
+end
+
+function SwingController.StartSwing()
+	if swinging then
+		return
+	end
+	swinging = true
+	swingId += 1
+	local newParams = Remotes.RequestSwing:InvokeServer()
+	if not newParams then
+		swinging = false
+		return
+	end
+	params = newParams
+	clicks = {}
+	stage = 1
+	startClock = os.clock()
+
+	powerFill.Size = UDim2.fromScale(1, 0)
+	hLine.Visible = false
+	vLine.Visible = false
+	setLine(hLine, true, 0)
+	setLine(vLine, false, 0)
+	stageLabel.Text = STAGE_TEXT[1]
+	container.Visible = true
+	overlay.Visible = true
+
+	ContextActionService:BindActionAtPriority("SwingClick", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			onClick()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+
+	renderConnection = RunService.RenderStepped:Connect(render)
+end
+
+function SwingController.IsSwinging(): boolean
+	return swinging
+end
+
+function SwingController.Start()
+	buildGui()
+
+	overlay.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			onClick()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+			SwingController.StartSwing()
+		end
+	end)
+
+	Remotes.AutoResult.OnClientEvent:Connect(function(result)
+		autoLabel.Text = ("AUTO: %s → %s"):format(Format.Distance(result.Distance), petLine(result.Pet))
+		local def = Pets.ById[result.Pet.PetId]
+		if def and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Legendary then
+			Notifications.Show(("WOW! Auto swing found a %s %s!"):format(def.Rarity, def.Name), "Rare")
+		end
+		if result.PassedWall then
+			Notifications.Show("You hit past the wall! A new world can be unlocked (Worlds menu).", "Success")
+		end
+	end)
+end
+
+return SwingController

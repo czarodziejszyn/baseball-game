@@ -1,0 +1,265 @@
+--[[
+	Worlds
+	Every world: its distance zones (and the pet odds in each), its bats, its balls, and how to unlock it.
+
+	Progression rule: you never lose anything. Items from an older world still work,
+	but the numbers of the next world are much bigger, so they get outclassed naturally.
+]]
+
+local Worlds = {}
+
+-- Map layout (studs)
+Worlds.WorldSpacing = 900 -- worlds are built side by side along the X axis
+Worlds.FieldStart = 25 -- Z where zone 1 begins (plate is at Z = 0)
+Worlds.ZoneLength = 160 -- each zone is this long on the map, no matter how many feet it represents
+Worlds.FieldWidth = 150
+Worlds.BeyondLength = 140 -- area behind the end wall
+Worlds.LaneCount = 8
+Worlds.LaneSpacing = 9
+
+export type Zone = { Min: number, Odds: { [string]: number } }
+export type BatDef = { Id: string, Name: string, Power: number, Price: number, Color: Color3, World: number }
+export type BallDef = { Id: string, Name: string, Luck: number, Price: number, Color: Color3, World: number }
+export type WorldDef = {
+	Id: number,
+	Name: string,
+	BarSpeed: number,
+	EndDistance: number,
+	UnlockCash: number,
+	Theme: { Grass: Color3, Grass2: Color3, Dirt: Color3, Wall: Color3 },
+	Zones: { Zone },
+	Bats: { BatDef },
+	Balls: { BallDef },
+}
+
+Worlds.List = {
+	{
+		Id = 1,
+		Name = "Backyard",
+		BarSpeed = 1.0,
+		EndDistance = 2000,
+		UnlockCash = 0,
+		Theme = {
+			Grass = Color3.fromRGB(96, 170, 72),
+			Grass2 = Color3.fromRGB(84, 155, 62),
+			Dirt = Color3.fromRGB(170, 120, 75),
+			Wall = Color3.fromRGB(150, 105, 65),
+		},
+		Zones = {
+			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
+			{ Min = 100, Odds = { Common = 55, Uncommon = 35, Rare = 10 } },
+			{ Min = 300, Odds = { Uncommon = 50, Rare = 35, Epic = 15 } },
+			{ Min = 700, Odds = { Rare = 50, Epic = 35, Legendary = 14, Mythical = 1 } },
+			{ Min = 1200, Odds = { Epic = 50, Legendary = 40, Mythical = 9.5, Secret = 0.5 } },
+		},
+		Bats = {
+			{ Id = "w1_twig", Name = "Twig", Power = 60, Price = 0, Color = Color3.fromRGB(120, 85, 50) },
+			{ Id = "w1_wooden", Name = "Wooden Bat", Power = 150, Price = 150, Color = Color3.fromRGB(200, 150, 90) },
+			{
+				Id = "w1_aluminum",
+				Name = "Aluminum Bat",
+				Power = 350,
+				Price = 2500,
+				Color = Color3.fromRGB(190, 195, 205),
+			},
+			{ Id = "w1_spiked", Name = "Spiked Bat", Power = 750, Price = 15000, Color = Color3.fromRGB(90, 90, 100) },
+			{
+				Id = "w1_golden",
+				Name = "Golden Bat",
+				Power = 1400,
+				Price = 75000,
+				Color = Color3.fromRGB(255, 200, 40),
+			},
+		},
+		Balls = {
+			{ Id = "w1_baseball", Name = "Baseball", Luck = 1.0, Price = 0, Color = Color3.fromRGB(245, 245, 240) },
+			{ Id = "w1_tennis", Name = "Tennis Ball", Luck = 1.25, Price = 800, Color = Color3.fromRGB(210, 240, 60) },
+			{ Id = "w1_glow", Name = "Glow Ball", Luck = 1.6, Price = 8000, Color = Color3.fromRGB(120, 255, 200) },
+			{ Id = "w1_comet", Name = "Comet Ball", Luck = 2.0, Price = 40000, Color = Color3.fromRGB(255, 120, 40) },
+		},
+	},
+	{
+		Id = 2,
+		Name = "Sandlot",
+		BarSpeed = 1.15,
+		EndDistance = 25000,
+		UnlockCash = 100000,
+		Theme = {
+			Grass = Color3.fromRGB(214, 190, 130),
+			Grass2 = Color3.fromRGB(200, 175, 115),
+			Dirt = Color3.fromRGB(180, 130, 80),
+			Wall = Color3.fromRGB(120, 90, 60),
+		},
+		Zones = {
+			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
+			{ Min = 2500, Odds = { Common = 55, Uncommon = 35, Rare = 10 } },
+			{ Min = 6000, Odds = { Uncommon = 50, Rare = 35, Epic = 15 } },
+			{ Min = 11000, Odds = { Rare = 50, Epic = 35, Legendary = 14, Mythical = 1 } },
+			{ Min = 17000, Odds = { Epic = 50, Legendary = 40, Mythical = 9.5, Secret = 0.5 } },
+		},
+		Bats = {
+			{ Id = "w2_slugger", Name = "Slugger", Power = 3000, Price = 150000, Color = Color3.fromRGB(160, 60, 40) },
+			{
+				Id = "w2_titanium",
+				Name = "Titanium Bat",
+				Power = 6500,
+				Price = 900000,
+				Color = Color3.fromRGB(150, 160, 175),
+			},
+			{
+				Id = "w2_thunder",
+				Name = "Thunder Bat",
+				Power = 13000,
+				Price = 5000000,
+				Color = Color3.fromRGB(90, 170, 255),
+			},
+			{
+				Id = "w2_diamond",
+				Name = "Diamond Bat",
+				Power = 18000,
+				Price = 25000000,
+				Color = Color3.fromRGB(170, 240, 255),
+			},
+		},
+		Balls = {
+			{
+				Id = "w2_leather",
+				Name = "Leather Ball",
+				Luck = 2.3,
+				Price = 300000,
+				Color = Color3.fromRGB(150, 90, 50),
+			},
+			{ Id = "w2_neon", Name = "Neon Ball", Luck = 2.7, Price = 3000000, Color = Color3.fromRGB(255, 50, 200) },
+			{
+				Id = "w2_meteor",
+				Name = "Meteor Ball",
+				Luck = 3.2,
+				Price = 20000000,
+				Color = Color3.fromRGB(255, 80, 0),
+			},
+		},
+	},
+	{
+		Id = 3,
+		Name = "Stadium",
+		BarSpeed = 1.3,
+		EndDistance = 300000,
+		UnlockCash = 50000000,
+		Theme = {
+			Grass = Color3.fromRGB(40, 150, 60),
+			Grass2 = Color3.fromRGB(30, 135, 50),
+			Dirt = Color3.fromRGB(160, 100, 60),
+			Wall = Color3.fromRGB(30, 60, 120),
+		},
+		Zones = {
+			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
+			{ Min = 30000, Odds = { Common = 55, Uncommon = 35, Rare = 10 } },
+			{ Min = 70000, Odds = { Uncommon = 50, Rare = 35, Epic = 15 } },
+			{ Min = 130000, Odds = { Rare = 50, Epic = 35, Legendary = 14, Mythical = 1 } },
+			{ Min = 200000, Odds = { Epic = 50, Legendary = 40, Mythical = 9.5, Secret = 0.5 } },
+		},
+		Bats = {
+			{ Id = "w3_pro", Name = "Pro Bat", Power = 60000, Price = 60000000, Color = Color3.fromRGB(20, 20, 30) },
+			{
+				Id = "w3_plasma",
+				Name = "Plasma Bat",
+				Power = 130000,
+				Price = 250000000,
+				Color = Color3.fromRGB(200, 80, 255),
+			},
+			{
+				Id = "w3_cosmic",
+				Name = "Cosmic Bat",
+				Power = 220000,
+				Price = 1200000000,
+				Color = Color3.fromRGB(60, 20, 120),
+			},
+		},
+		Balls = {
+			{
+				Id = "w3_plasmaball",
+				Name = "Plasma Ball",
+				Luck = 3.8,
+				Price = 120000000,
+				Color = Color3.fromRGB(180, 100, 255),
+			},
+			{
+				Id = "w3_galaxy",
+				Name = "Galaxy Ball",
+				Luck = 4.5,
+				Price = 800000000,
+				Color = Color3.fromRGB(40, 20, 90),
+			},
+		},
+	},
+} :: { WorldDef }
+
+Worlds.ById = {} :: { [number]: WorldDef }
+Worlds.Bats = {} :: { [string]: BatDef }
+Worlds.Balls = {} :: { [string]: BallDef }
+
+for _, world in Worlds.List do
+	Worlds.ById[world.Id] = world
+	for _, bat in world.Bats do
+		bat.World = world.Id
+		Worlds.Bats[bat.Id] = bat
+	end
+	for _, ball in world.Balls do
+		ball.World = world.Id
+		Worlds.Balls[ball.Id] = ball
+	end
+end
+
+Worlds.StartingBat = "w1_twig"
+Worlds.StartingBall = "w1_baseball"
+
+-- Index of the zone a distance falls into (1..#Zones). Distances past the end wall count as the last zone.
+function Worlds.GetZoneIndex(world: WorldDef, distance: number): number
+	local index = 1
+	for i, zone in world.Zones do
+		if distance >= zone.Min then
+			index = i
+		end
+	end
+	return index
+end
+
+function Worlds.GetZoneMax(world: WorldDef, index: number): number
+	local nextZone = world.Zones[index + 1]
+	return if nextZone then nextZone.Min else world.EndDistance
+end
+
+-- Z position (studs from the plate) where a ball that flew `distance` feet lands on this world's map.
+-- Each zone is the same length on the map, so the scale is piecewise-linear.
+function Worlds.DistanceToStuds(world: WorldDef, distance: number): number
+	local zoneCount = #world.Zones
+	local endZ = Worlds.FieldStart + zoneCount * Worlds.ZoneLength
+	if distance >= world.EndDistance then
+		-- Past the wall: land somewhere in the "beyond" area, farther for bigger overshoots.
+		local overshoot = distance / world.EndDistance - 1
+		local t = 1 - math.exp(-overshoot * 2)
+		return endZ + 15 + t * (Worlds.BeyondLength - 30)
+	end
+	local index = Worlds.GetZoneIndex(world, distance)
+	local zoneMin = world.Zones[index].Min
+	local zoneMax = Worlds.GetZoneMax(world, index)
+	local frac = math.clamp((distance - zoneMin) / (zoneMax - zoneMin), 0, 1)
+	if index == 1 then
+		-- Zone 1 starts at the plate rather than at FieldStart, so short hits still land in front of you.
+		return 4 + frac * (Worlds.FieldStart + Worlds.ZoneLength - 4)
+	end
+	return Worlds.FieldStart + (index - 1 + frac) * Worlds.ZoneLength
+end
+
+function Worlds.GetOrigin(worldId: number): Vector3
+	return Vector3.new((worldId - 1) * Worlds.WorldSpacing, 0, 0)
+end
+
+-- Where a player in `lane` stands to bat (facing +Z, toward the field).
+function Worlds.GetBattingCFrame(worldId: number, lane: number): CFrame
+	local x = (lane - (Worlds.LaneCount + 1) / 2) * Worlds.LaneSpacing
+	local pos = Worlds.GetOrigin(worldId) + Vector3.new(x, 3, -2)
+	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+end
+
+return Worlds

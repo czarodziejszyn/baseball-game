@@ -1,0 +1,206 @@
+--[[
+	SwingService
+	Server side of the 3-click swing.
+
+	How it stays (mostly) exploit-proof:
+	1. The client asks to swing; the server picks the bar speeds and random line start positions.
+	2. The client sends back only the 3 click TIMES. The server recomputes power/contact itself
+	   with the same SwingMath, so a client can't just say "perfect hit, 9 trillion feet".
+	3. The server checks that the times are in order and not longer than the real time that passed.
+	(A determined exploiter could still compute perfect timings - that's true for every timing game.
+	 Worst case they get perfect swings, not infinite money. You can add stat-based flags later.)
+]]
+
+local Players = game:GetService("Players")
+
+local Shared = game.ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local Worlds = require(Shared.Worlds)
+local Pets = require(Shared.Pets)
+local SwingMath = require(Shared.SwingMath)
+local Remotes = require(Shared.Remotes)
+
+local DataService = require(script.Parent.DataService)
+local GamepassService = require(script.Parent.GamepassService)
+local Stats = require(script.Parent.Stats)
+local PetService = require(script.Parent.PetService)
+local WorldService = require(script.Parent.WorldService)
+
+local SwingService = {}
+
+local rng = Random.new()
+local tokenCounter = 0
+
+type Pending = { Params: SwingMath.Params, Started: number }
+local pending: { [Player]: Pending } = {}
+local lastSwing: { [Player]: number } = {}
+local streaks: { [Player]: number } = {}
+local nextAuto: { [Player]: number } = {}
+
+local function isValidNumber(x): boolean
+	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
+end
+
+-- Turns an evaluated swing into distance -> pet -> rewards. Shared by manual and auto swings.
+local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation, manual: boolean)
+	local world = Worlds.ById[data.CurrentWorld] or Worlds.ById[1]
+	local bat = Worlds.Bats[data.EquippedBat] or Worlds.Bats[Worlds.StartingBat]
+
+	-- Combo streak (manual swings only)
+	local streakBonus = 0
+	if manual then
+		if evaluation.PerfectContact then
+			streaks[player] = (streaks[player] or 0) + 1
+			streakBonus = math.min((streaks[player] - 1) * Config.Swing.StreakBonusPerHit, Config.Swing.StreakBonusMax)
+		else
+			streaks[player] = 0
+		end
+	end
+
+	local distance = math.floor(bat.Power * evaluation.Quality * (1 + streakBonus))
+	distance = math.max(distance, 1)
+	local zoneIndex = Worlds.GetZoneIndex(world, distance)
+	local zone = world.Zones[zoneIndex]
+
+	local petDef = Pets.Roll(world.Id, zone.Odds, Stats.GetLuck(player, data), rng)
+	local award = PetService.Award(player, data, petDef)
+
+	-- Records
+	local key = tostring(world.Id)
+	local previousBest = data.BestDistance[key] or 0
+	local newBest = distance > previousBest
+	local passedWall = distance >= world.EndDistance and previousBest < world.EndDistance
+	if newBest then
+		data.BestDistance[key] = distance
+	end
+	data.Stats.Swings += 1
+	if evaluation.PerfectContact then
+		data.Stats.Perfects += 1
+	end
+
+	Stats.Sync(player)
+
+	local origin = WorldService.GetBattingCFrame(player).Position
+	Remotes.BallHit:FireAllClients(player, {
+		WorldId = world.Id,
+		Origin = origin,
+		LandZ = Worlds.DistanceToStuds(world, distance),
+		Distance = distance,
+		BallId = data.EquippedBall,
+		Label = evaluation.Label,
+		Manual = manual,
+	})
+
+	return {
+		Distance = distance,
+		Zone = zoneIndex,
+		Label = evaluation.Label,
+		Power = evaluation.Power,
+		V = evaluation.V,
+		H = evaluation.H,
+		PerfectPower = evaluation.PerfectPower,
+		Streak = if manual then streaks[player] or 0 else 0,
+		StreakBonus = streakBonus,
+		NewBest = newBest,
+		PassedWall = passedWall,
+		Pet = award,
+	}
+end
+
+local function onRequestSwing(player: Player)
+	local data = DataService.Get(player)
+	if not data then
+		return nil
+	end
+	local now = os.clock()
+	local current = pending[player]
+	if current and now - current.Started < Config.Swing.MaxSwingDuration then
+		return nil -- already swinging
+	end
+	if now - (lastSwing[player] or 0) < Config.Swing.Cooldown then
+		return nil
+	end
+
+	if not WorldService.IsAtPlate(player) then
+		WorldService.TeleportToPlate(player)
+	end
+
+	local world = Worlds.ById[data.CurrentWorld] or Worlds.ById[1]
+	local speed = world.BarSpeed * Stats.GetBarSpeedMultiplier(player)
+	tokenCounter += 1
+	local params: SwingMath.Params = {
+		Token = tokenCounter,
+		PowerSpeed = Config.Swing.PowerCyclesPerSecond * speed,
+		AimSpeed = Config.Swing.AimCyclesPerSecond * speed,
+		PhaseV = rng:NextNumber(),
+		PhaseH = rng:NextNumber(),
+	}
+	pending[player] = { Params = params, Started = now }
+	return params
+end
+
+local function onSubmitSwing(player: Player, token, t1, t2, t3)
+	local current = pending[player]
+	local data = DataService.Get(player)
+	if not current or not data or current.Params.Token ~= token then
+		return { Error = "No swing in progress" }
+	end
+	pending[player] = nil
+	lastSwing[player] = os.clock()
+
+	if not (isValidNumber(t1) and isValidNumber(t2) and isValidNumber(t3)) then
+		return { Error = "Invalid swing" }
+	end
+	local elapsed = os.clock() - current.Started
+	local gap = Config.Swing.MinClickGap
+	if t1 < 0 or t2 < t1 + gap or t3 < t2 + gap or t3 > elapsed + 0.25 then
+		return { Error = "Invalid swing timing" }
+	end
+
+	local evaluation = SwingMath.Evaluate(current.Params, t1, t2, t3)
+	return resolveHit(player, data, evaluation, true)
+end
+
+function SwingService.SetAutoSwing(player: Player, data, enabled: boolean)
+	if enabled and not GamepassService.Owns(player, "AutoSwing") then
+		return false, "You need the Auto Swing gamepass"
+	end
+	data.AutoSwing = enabled
+	return true
+end
+
+function SwingService.Release(player: Player)
+	pending[player] = nil
+	lastSwing[player] = nil
+	streaks[player] = nil
+	nextAuto[player] = nil
+end
+
+function SwingService.Start()
+	Remotes.RequestSwing.OnServerInvoke = onRequestSwing
+	Remotes.SubmitSwing.OnServerInvoke = onSubmitSwing
+
+	-- Auto Swing loop: runs on the server, so it keeps working while the player is AFK.
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local now = os.clock()
+			for _, player in Players:GetPlayers() do
+				local data = DataService.Get(player)
+				if
+					data
+					and data.AutoSwing
+					and GamepassService.Owns(player, "AutoSwing")
+					and not pending[player]
+					and now >= (nextAuto[player] or 0)
+				then
+					nextAuto[player] = now + Config.Swing.AutoSwingInterval
+					local result = resolveHit(player, data, SwingMath.AutoEvaluation(), false)
+					Remotes.AutoResult:FireClient(player, result)
+				end
+			end
+		end
+	end)
+end
+
+return SwingService

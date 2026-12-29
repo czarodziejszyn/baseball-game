@@ -1,0 +1,177 @@
+--[[
+	BallRenderer
+	Draws every player's hit ball flying down the field (client-side only, so it's smooth and cheap).
+	Your own manual hits get a follow camera.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Format = require(Shared.Format)
+local Worlds = require(Shared.Worlds)
+local Remotes = require(Shared.Remotes)
+
+local BallRenderer = {}
+
+local player = Players.LocalPlayer
+local folder: Folder
+
+BallRenderer.FollowCamera = true
+local cameraToken = 0
+
+local function swingBat(character: Model?)
+	local bat = character and character:FindFirstChild("BatModel")
+	local grip = bat and bat:FindFirstChild("BatGrip") :: Motor6D?
+	if not grip then
+		return
+	end
+	local rest = grip:GetAttribute("RestC0") or grip.C0
+	grip:SetAttribute("RestC0", rest)
+	local swung = CFrame.Angles(0, math.rad(-110), 0) * rest
+	local out = TweenService:Create(grip, TweenInfo.new(0.1, Enum.EasingStyle.Quad), { C0 = swung })
+	out:Play()
+	out.Completed:Once(function()
+		TweenService:Create(grip, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { C0 = rest }):Play()
+	end)
+end
+
+local function landingLabel(position: Vector3, text: string, big: boolean)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.Position = position
+	anchor.Parent = folder
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = if big then UDim2.fromOffset(260, 60) else UDim2.fromOffset(160, 36)
+	billboard.StudsOffset = Vector3.new(0, 4, 0)
+	billboard.AlwaysOnTop = big
+	billboard.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = if big then Color3.fromRGB(255, 220, 60) else Color3.new(1, 1, 1)
+	label.Text = text
+	label.Parent = billboard
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Parent = label
+
+	local dust = Instance.new("ParticleEmitter")
+	dust.Rate = 0
+	dust.Lifetime = NumberRange.new(0.4, 0.8)
+	dust.Speed = NumberRange.new(6, 12)
+	dust.SpreadAngle = Vector2.new(180, 30)
+	dust.Size = NumberSequence.new(1.2, 0)
+	dust.Color = ColorSequence.new(Color3.fromRGB(230, 220, 190))
+	dust.Parent = anchor
+	dust:Emit(if big then 30 else 10)
+
+	task.delay(2.5, function()
+		anchor:Destroy()
+	end)
+end
+
+local function followBall(ball: BasePart, token: number)
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local connection
+	connection = RunService.RenderStepped:Connect(function(dt)
+		if cameraToken ~= token or not ball.Parent then
+			connection:Disconnect()
+			return
+		end
+		local target = ball.Position
+		local desired = CFrame.lookAt(target + Vector3.new(14, 8, -26), target)
+		camera.CFrame = camera.CFrame:Lerp(desired, 1 - math.exp(-dt * 8))
+	end)
+end
+
+local function restoreCamera(token: number)
+	if cameraToken == token then
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+	end
+end
+
+local function onBallHit(hitter: Player, info)
+	if typeof(info) ~= "table" or typeof(info.Origin) ~= "Vector3" then
+		return
+	end
+	swingBat(hitter.Character)
+
+	local ballDef = Worlds.Balls[info.BallId]
+	local start = info.Origin + Vector3.new(0.8, -0.5, 3)
+	local land = Vector3.new(info.Origin.X, 0.75, info.LandZ)
+	local distanceStuds = land.Z - start.Z
+	local duration = math.clamp(0.8 + distanceStuds / 320, 0.8, 3.2)
+	local height = 6 + distanceStuds * 0.3
+
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(1.4, 1.4, 1.4)
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.Material = Enum.Material.Neon
+	ball.Color = if ballDef then ballDef.Color else Color3.new(1, 1, 1)
+	ball.Position = start
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.5, 0)
+	a0.Parent = ball
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.5, 0)
+	a1.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.6
+	trail.Color = ColorSequence.new(ball.Color)
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Parent = ball
+	ball.Parent = folder
+
+	local isMine = hitter == player
+	local token = 0
+	if isMine and info.Manual and BallRenderer.FollowCamera then
+		cameraToken += 1
+		token = cameraToken
+		followBall(ball, token)
+	end
+
+	local elapsed = 0
+	local connection
+	connection = RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		local alpha = math.min(elapsed / duration, 1)
+		ball.Position = start:Lerp(land, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
+		if alpha >= 1 then
+			connection:Disconnect()
+			local text = if isMine
+				then Format.Distance(info.Distance)
+				else ("%s: %s"):format(hitter.DisplayName, Format.Distance(info.Distance))
+			landingLabel(land, text, isMine)
+			task.delay(0.8, function()
+				ball:Destroy()
+				if token ~= 0 then
+					restoreCamera(token)
+				end
+			end)
+		end
+	end)
+end
+
+function BallRenderer.Start()
+	folder = Instance.new("Folder")
+	folder.Name = "ClientBalls"
+	folder.Parent = workspace
+	Remotes.BallHit.OnClientEvent:Connect(onBallHit)
+end
+
+return BallRenderer
