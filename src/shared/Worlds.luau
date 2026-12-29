@@ -12,10 +12,14 @@ local Worlds = {}
 
 --[[
 	Map layout (studs)
-	Each world has its own real scale: `FieldLength` studs from the plate to the end wall,
-	so 1 ft of distance = FieldLength / EndDistance studs. Later worlds have longer fields.
-	Past the wall the field keeps going, long enough for the longest possible hit in that world.
+	Distance scale: realistic near the plate, gradually compressed far away (logarithmic).
+	A character is ~5 studs tall (~5.5 ft), so close up 1 ft ~ 0.9 studs: 100 ft really looks like 100 ft.
+	Far away the scale compresses, so even 800,000 ft fits on a map (distance markers show the real feet).
+	Same formula in every world; later worlds have bigger numbers, so their fields are naturally longer.
+	Past the end wall the field keeps going, long enough for the longest possible hit in that world.
 ]]
+Worlds.StudsPerFootNear = 0.9 -- scale right next to the plate
+Worlds.CompressionDistance = 1200 -- (ft) roughly where the scale starts to compress noticeably
 Worlds.WorldSpacing = 900 -- worlds are built side by side along the X axis
 Worlds.FieldStart = 20 -- Z where the grass begins (plate is at Z = 0)
 Worlds.FieldWidth = 150
@@ -32,7 +36,6 @@ export type WorldDef = {
 	Name: string,
 	BarSpeed: number,
 	EndDistance: number,
-	FieldLength: number,
 	UnlockCash: number,
 	Theme: { Grass: Color3, Grass2: Color3, Dirt: Color3, Wall: Color3 },
 	Zones: { Zone },
@@ -46,7 +49,6 @@ Worlds.List = {
 		Name = "Backyard",
 		BarSpeed = 1.0,
 		EndDistance = 2000,
-		FieldLength = 700,
 		UnlockCash = 0,
 		Theme = {
 			Grass = Color3.fromRGB(96, 170, 72),
@@ -92,7 +94,6 @@ Worlds.List = {
 		Name = "Sandlot",
 		BarSpeed = 1.15,
 		EndDistance = 25000,
-		FieldLength = 1400,
 		UnlockCash = 100000,
 		Theme = {
 			Grass = Color3.fromRGB(214, 190, 130),
@@ -154,7 +155,6 @@ Worlds.List = {
 		Name = "Stadium",
 		BarSpeed = 1.3,
 		EndDistance = 300000,
-		FieldLength = 2800,
 		UnlockCash = 50000000,
 		Theme = {
 			Grass = Color3.fromRGB(40, 150, 60),
@@ -240,8 +240,15 @@ function Worlds.GetZoneMax(world: WorldDef, index: number): number
 	return if nextZone then nextZone.Min else world.EndDistance
 end
 
-function Worlds.GetStudsPerFoot(world: WorldDef): number
-	return world.FieldLength / world.EndDistance
+-- Feet -> studs from the plate (no clamping).
+function Worlds.FeetToStuds(distance: number): number
+	local a = Worlds.CompressionDistance
+	return Worlds.StudsPerFootNear * a * math.log(1 + math.max(distance, 0) / a)
+end
+
+-- Z of the end wall (studs from the plate).
+function Worlds.GetWallZ(world: WorldDef): number
+	return Worlds.FeetToStuds(world.EndDistance)
 end
 
 -- The longest hit possible with this world's best bat: dead-center perfect with a maxed streak.
@@ -256,15 +263,14 @@ end
 
 -- Total length of the map (studs from the plate to the very end, past the wall).
 function Worlds.GetMapLength(world: WorldDef): number
-	local maxZ = Worlds.GetMaxDistance(world) * Worlds.GetStudsPerFoot(world)
-	return math.max(world.FieldLength + 150, math.ceil(maxZ * 1.05 + 60))
+	local maxZ = Worlds.FeetToStuds(Worlds.GetMaxDistance(world))
+	return math.max(Worlds.GetWallZ(world) + 150, math.ceil(maxZ * 1.05 + 60))
 end
 
--- Z position (studs from the plate) where a ball that flew `distance` feet lands. Real (linear) scale.
+-- Z position (studs from the plate) where a ball that flew `distance` feet lands.
 -- Only hits beyond the end of the map (e.g. a later world's bat in an early world) get clamped.
 function Worlds.DistanceToStuds(world: WorldDef, distance: number): number
-	local z = distance * Worlds.GetStudsPerFoot(world)
-	return math.clamp(z, Worlds.MinLandZ, Worlds.GetMapLength(world) - 15)
+	return math.clamp(Worlds.FeetToStuds(distance), Worlds.MinLandZ, Worlds.GetMapLength(world) - 15)
 end
 
 function Worlds.GetOrigin(worldId: number): Vector3

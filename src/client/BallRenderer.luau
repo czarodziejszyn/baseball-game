@@ -159,8 +159,9 @@ local function onBallHit(hitter: Player, info)
 	local height = 6 + math.min(distanceStuds * 0.25, 300)
 	-- Balls that land past the end wall must fly over it, not through it.
 	local world = Worlds.ById[info.WorldId]
-	if world and land.Z > world.FieldLength and distanceStuds > 0 then
-		local a = math.clamp((world.FieldLength - start.Z) / distanceStuds, 0.01, 0.99)
+	local wallZ = if world then Worlds.GetWallZ(world) else math.huge
+	if land.Z > wallZ and distanceStuds > 0 then
+		local a = math.clamp((wallZ - start.Z) / distanceStuds, 0.01, 0.99)
 		local needed = (Worlds.WallHeight + 4 - start.Y) / (4 * a * (1 - a))
 		height = math.max(height, needed)
 	end

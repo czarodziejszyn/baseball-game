@@ -90,15 +90,21 @@ local function strip(
 	end
 end
 
--- Rounds a step to a "nice" number: 1, 2, 2.5 or 5 times a power of 10 (e.g. 250, 5000, 50000).
-local function niceStep(raw: number): number
-	local power = 10 ^ math.floor(math.log10(raw))
-	for _, m in { 1, 2, 2.5, 5, 10 } do
-		if m * power >= raw then
-			return m * power
+-- "Nice" marker distances: 1, 1.5, 2, 3, 5, 7 x powers of 10 (50, 70, 100, 150, 200, 300, 500, ...).
+-- On the compressed distance scale these end up roughly evenly spaced along the field.
+local function markerDistances(maxFeet: number): { number }
+	local list = {}
+	local power = 10
+	while power <= maxFeet do
+		for _, m in { 1, 1.5, 2, 3, 5, 7 } do
+			local d = m * power
+			if d <= maxFeet then
+				table.insert(list, d)
+			end
 		end
+		power *= 10
 	end
-	return 10 * power
+	return list
 end
 
 local function buildWorld(root: Instance, world: Worlds.WorldDef)
@@ -108,8 +114,7 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 
 	local origin = Worlds.GetOrigin(world.Id)
 	local width = Worlds.FieldWidth
-	local scale = Worlds.GetStudsPerFoot(world)
-	local wallZ = world.FieldLength
+	local wallZ = Worlds.GetWallZ(world)
 	local mapLength = Worlds.GetMapLength(world)
 
 	-- Batting area (dirt), plates for each lane, and a lobby behind it
@@ -139,10 +144,10 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		("World %d: %s"):format(world.Id, world.Name)
 	)
 
-	-- Zones (real scale: a zone that covers more feet is longer on the map)
+	-- Zones (a zone that covers more feet is longer on the map)
 	for i, zone in world.Zones do
-		local zStart = math.max(Worlds.FieldStart, zone.Min * scale)
-		local zEnd = Worlds.GetZoneMax(world, i) * scale
+		local zStart = math.max(Worlds.FieldStart, Worlds.FeetToStuds(zone.Min))
+		local zEnd = Worlds.FeetToStuds(Worlds.GetZoneMax(world, i))
 		if zEnd > zStart then
 			strip(model, "Zone" .. i, origin, zStart, zEnd, width, {
 				Color = if i % 2 == 1 then world.Theme.Grass else world.Theme.Grass2,
@@ -176,12 +181,16 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 		Material = Enum.Material.Grass,
 	})
 
-	-- Distance markers every "nice" step (e.g. every 250 ft), all the way to the end of the map
-	local step = niceStep(world.EndDistance / 8)
-	local markerDistance = step
-	while markerDistance * scale < mapLength - 5 do
-		local z = markerDistance * scale
-		if z > Worlds.FieldStart + 2 then
+	-- Distance markers with the real feet, all the way to the end of the map
+	local lastZ = -math.huge
+	for _, markerDistance in markerDistances(Worlds.GetMaxDistance(world) * 2) do
+		local z = Worlds.FeetToStuds(markerDistance)
+		if z >= mapLength - 5 then
+			break
+		end
+		-- Skip markers too close to the plate or to the previous marker
+		if z > Worlds.FieldStart + 2 and z - lastZ >= 30 then
+			lastZ = z
 			part({
 				Name = "Marker",
 				Size = Vector3.new(width, 0.1, 0.6),
@@ -199,7 +208,6 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 				Color3.fromRGB(30, 30, 30)
 			)
 		end
-		markerDistance += step
 	end
 
 	-- Side fences and the back fence at the very end of the map
