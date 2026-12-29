@@ -5,6 +5,7 @@
 
 local Shared = game.ReplicatedStorage.Shared
 local Worlds = require(Shared.Worlds)
+local Skins = require(Shared.Skins)
 
 local DataService = require(script.Parent.DataService)
 
@@ -61,7 +62,7 @@ function WorldService.IsAtPlate(player: Player): boolean
 	return (root.Position - WorldService.GetBattingCFrame(player).Position).Magnitude < 6
 end
 
--- Puts (or updates) a simple bat part in the character's right hand.
+-- Puts the equipped bat's model (see Skins.luau) in the character's right hand.
 function WorldService.UpdateBat(player: Player)
 	local data = DataService.Get(player)
 	local character = player.Character
@@ -69,37 +70,32 @@ function WorldService.UpdateBat(player: Player)
 		return
 	end
 	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	if not hand then
-		return
-	end
 	local batDef = Worlds.Bats[data.EquippedBat]
-	if not batDef then
+	if not hand or not batDef then
 		return
 	end
 
-	local bat = character:FindFirstChild("BatModel") :: Part?
-	if not bat then
-		local newBat = Instance.new("Part")
-		newBat.Name = "BatModel"
-		newBat.Shape = Enum.PartType.Cylinder
-		newBat.Size = Vector3.new(4, 0.45, 0.45) -- cylinder length is along X
-		newBat.CanCollide = false
-		newBat.CanQuery = false
-		newBat.CanTouch = false
-		newBat.Massless = true
-		newBat.Material = Enum.Material.SmoothPlastic
-
-		local weld = Instance.new("Motor6D")
-		weld.Name = "BatGrip"
-		weld.Part0 = hand :: BasePart
-		weld.Part1 = newBat
-		-- Bat sticks out forward from the hand.
-		weld.C0 = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(1.8, 0, 0)
-		weld.Parent = newBat
-		newBat.Parent = character
-		bat = newBat
+	local existing = character:FindFirstChild("BatModel")
+	if existing and existing:GetAttribute("BatId") == batDef.Id then
+		return
 	end
-	(bat :: Part).Color = batDef.Color
+	if existing then
+		existing:Destroy()
+	end
+
+	local bat = Skins.BuildBat(batDef)
+	bat:SetAttribute("BatId", batDef.Id)
+	local handle = bat.PrimaryPart :: BasePart
+
+	-- Attach the grip point (Skins.GRIP_X along the bat) to the hand.
+	local grip = Instance.new("Motor6D")
+	grip.Name = "BatGrip"
+	grip.Part0 = hand :: BasePart
+	grip.Part1 = handle
+	grip.C0 = Skins.GRIP_IDLE
+	grip.C1 = handle.CFrame:Inverse() * CFrame.new(Skins.GRIP_X, 0, 0)
+	grip.Parent = handle
+	bat.Parent = character
 end
 
 return WorldService

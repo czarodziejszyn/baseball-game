@@ -1,0 +1,445 @@
+--[[
+	Skins
+	Builds the 3D look of every bat and ball out of simple parts (no uploaded assets needed).
+	Used for: the bat in the player's hand, the ball in flight, and the 3D previews in the shop.
+
+	To change how an item looks, edit its entry in BAT_STYLES / BALL_STYLES (keyed by item Id from Worlds.luau).
+	Items without a style get a plain look in their `Color`.
+
+	Bat model layout: the bat lies along the +X axis, the knob is at X = 0, the tip at X = Length.
+	The hands hold it at X = GRIP_X.
+]]
+
+local Skins = {}
+
+Skins.GRIP_X = 0.35
+
+-- Bat held in the hand (Motor6D C0 relative to the hand):
+-- Idle: bat up along the forearm, resting back near the shoulder.
+Skins.GRIP_IDLE = CFrame.new(0, -0.2, 0) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+-- Swing: bat continues the direction of the arm (arms forward = bat forward).
+Skins.GRIP_SWING = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(-90))
+
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+
+type BatStyle = {
+	Material: Enum.Material?,
+	Color: Color3?,
+	Reflectance: number?,
+	Transparency: number?,
+	Length: number?,
+	Thickness: number?,
+	Grip: Color3?, -- handle tape color
+	Rings: { { At: number, Color: Color3, Neon: boolean? } }?, -- At = 0..1 along the bat
+	Spikes: Color3?,
+	Core: Color3?, -- glowing core inside a see-through barrel
+	Branch: boolean?,
+	Light: Color3?,
+	Sparkles: Color3?,
+}
+
+type BallStyle = {
+	Material: Enum.Material?,
+	Color: Color3?,
+	Reflectance: number?,
+	Stitches: Color3?,
+	Light: Color3?,
+	Sparkles: Color3?,
+	Fire: Color3?,
+	Shell: Color3?, -- see-through force field shell around the ball
+	Trail: Color3?,
+}
+
+local rgb = Color3.fromRGB
+
+local BAT_STYLES: { [string]: BatStyle } = {
+	-- World 1: Backyard
+	w1_twig = { Material = Enum.Material.Wood, Color = rgb(120, 85, 50), Thickness = 0.26, Length = 3.6, Branch = true },
+	w1_wooden = { Material = Enum.Material.Wood, Color = rgb(205, 155, 95), Grip = rgb(30, 30, 30) },
+	w1_aluminum = {
+		Material = Enum.Material.Metal,
+		Color = rgb(195, 200, 210),
+		Reflectance = 0.2,
+		Grip = rgb(40, 90, 200),
+		Rings = { { At = 0.62, Color = rgb(40, 90, 200) } },
+	},
+	w1_spiked = {
+		Material = Enum.Material.DiamondPlate,
+		Color = rgb(80, 80, 92),
+		Grip = rgb(35, 35, 35),
+		Spikes = rgb(210, 210, 220),
+	},
+	w1_golden = {
+		Material = Enum.Material.Foil,
+		Color = rgb(255, 200, 40),
+		Reflectance = 0.3,
+		Grip = rgb(130, 20, 20),
+		Sparkles = rgb(255, 230, 120),
+	},
+
+	-- World 2: Sandlot
+	w2_slugger = {
+		Material = Enum.Material.Wood,
+		Color = rgb(150, 55, 35),
+		Thickness = 0.52,
+		Grip = rgb(240, 240, 240),
+	},
+	w2_titanium = {
+		Material = Enum.Material.Metal,
+		Color = rgb(150, 162, 178),
+		Reflectance = 0.25,
+		Grip = rgb(50, 50, 60),
+		Rings = { { At = 0.7, Color = rgb(60, 60, 72) }, { At = 0.82, Color = rgb(60, 60, 72) } },
+	},
+	w2_thunder = {
+		Material = Enum.Material.SmoothPlastic,
+		Color = rgb(30, 35, 60),
+		Grip = rgb(255, 215, 0),
+		Rings = {
+			{ At = 0.66, Color = rgb(90, 190, 255), Neon = true },
+			{ At = 0.78, Color = rgb(90, 190, 255), Neon = true },
+			{ At = 0.9, Color = rgb(90, 190, 255), Neon = true },
+		},
+		Light = rgb(90, 190, 255),
+		Sparkles = rgb(140, 210, 255),
+	},
+	w2_diamond = {
+		Material = Enum.Material.Glass,
+		Color = rgb(170, 240, 255),
+		Transparency = 0.2,
+		Reflectance = 0.4,
+		Grip = rgb(200, 200, 215),
+		Sparkles = rgb(255, 255, 255),
+	},
+
+	-- World 3: Stadium
+	w3_pro = {
+		Material = Enum.Material.SmoothPlastic,
+		Color = rgb(22, 22, 30),
+		Grip = rgb(45, 45, 45),
+		Rings = { { At = 0.62, Color = rgb(255, 200, 40) }, { At = 0.97, Color = rgb(255, 200, 40) } },
+	},
+	w3_plasma = {
+		Material = Enum.Material.Glass,
+		Color = rgb(210, 150, 255),
+		Transparency = 0.55,
+		Core = rgb(200, 80, 255),
+		Grip = rgb(40, 20, 60),
+		Light = rgb(200, 80, 255),
+		Sparkles = rgb(220, 140, 255),
+	},
+	w3_cosmic = {
+		Material = Enum.Material.Neon,
+		Color = rgb(55, 20, 115),
+		Grip = rgb(20, 10, 40),
+		Rings = {
+			{ At = 0.68, Color = rgb(150, 220, 255), Neon = true },
+			{ At = 0.86, Color = rgb(255, 150, 255), Neon = true },
+		},
+		Light = rgb(140, 90, 255),
+		Sparkles = rgb(255, 255, 255),
+	},
+}
+
+local BALL_STYLES: { [string]: BallStyle } = {
+	w1_baseball = { Color = rgb(245, 243, 235), Stitches = rgb(200, 30, 30) },
+	w1_tennis = { Material = Enum.Material.Fabric, Color = rgb(210, 240, 60), Stitches = rgb(250, 250, 240) },
+	w1_glow = { Material = Enum.Material.Neon, Color = rgb(120, 255, 200), Light = rgb(120, 255, 200) },
+	w1_comet = {
+		Material = Enum.Material.Neon,
+		Color = rgb(255, 140, 40),
+		Fire = rgb(255, 120, 20),
+		Trail = rgb(255, 110, 20),
+	},
+	w2_leather = { Material = Enum.Material.Leather, Color = rgb(150, 90, 50), Stitches = rgb(245, 230, 200) },
+	w2_neon = {
+		Material = Enum.Material.Neon,
+		Color = rgb(255, 50, 200),
+		Light = rgb(255, 50, 200),
+		Sparkles = rgb(255, 150, 230),
+	},
+	w2_meteor = {
+		Material = Enum.Material.Basalt,
+		Color = rgb(110, 35, 20),
+		Fire = rgb(255, 80, 0),
+		Trail = rgb(255, 80, 0),
+	},
+	w3_plasmaball = {
+		Material = Enum.Material.Neon,
+		Color = rgb(180, 90, 255),
+		Shell = rgb(220, 150, 255),
+		Light = rgb(180, 90, 255),
+		Sparkles = rgb(230, 180, 255),
+	},
+	w3_galaxy = {
+		Material = Enum.Material.Neon,
+		Color = rgb(35, 20, 95),
+		Shell = rgb(120, 160, 255),
+		Light = rgb(100, 120, 255),
+		Sparkles = rgb(255, 255, 255),
+		Trail = rgb(130, 110, 255),
+	},
+}
+
+----------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------
+
+local function newPart(props): Part
+	local p = Instance.new("Part")
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	return p
+end
+
+-- Cylinder from x0 to x1 along the X axis (Roblox cylinders are aligned with X).
+local function cylinder(x0: number, x1: number, diameter: number, props): Part
+	local p = newPart(props)
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(x1 - x0, diameter, diameter)
+	p.CFrame = CFrame.new((x0 + x1) / 2, 0, 0)
+	return p
+end
+
+local function weldAll(model: Model, root: BasePart)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p ~= root then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = root
+			weld.Part1 = p
+			weld.Parent = p
+		end
+	end
+end
+
+local function addLight(parent: BasePart, color: Color3)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Brightness = 2
+	light.Range = 8
+	light.Parent = parent
+end
+
+local function addSparkles(parent: BasePart, color: Color3)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Sparkles"
+	e.Texture = SPARKLE_TEXTURE
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Rate = 8
+	e.Lifetime = NumberRange.new(0.4, 0.8)
+	e.Speed = NumberRange.new(0.5, 1.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new(0.3, 0)
+	e.Parent = parent
+end
+
+----------------------------------------------------------------------
+-- Bats
+----------------------------------------------------------------------
+
+function Skins.BuildBat(def): Model
+	local style: BatStyle = BAT_STYLES[def.Id] or {}
+	local length = style.Length or 4
+	local thick = style.Thickness or 0.42
+	local main = {
+		Material = style.Material or Enum.Material.SmoothPlastic,
+		Color = style.Color or def.Color,
+		Reflectance = style.Reflectance or 0,
+		Transparency = style.Transparency or 0,
+	}
+
+	local model = Instance.new("Model")
+	model.Name = "BatModel"
+
+	-- Handle (the root part), with grip tape if the style has it
+	local handle = cylinder(0, length * 0.42, thick * 0.5, {
+		Name = "Handle",
+		Material = if style.Grip then Enum.Material.Fabric else main.Material,
+		Color = style.Grip or main.Color,
+		Reflectance = if style.Grip then 0 else main.Reflectance,
+	})
+	handle.Parent = model
+	model.PrimaryPart = handle
+
+	cylinder(-0.1, 0.04, thick * 0.8, main).Parent = model -- knob
+	cylinder(length * 0.42, length * 0.62, thick * 0.75, main).Parent = model -- taper
+	local barrel = cylinder(length * 0.62, length - thick / 2, thick, main)
+	barrel.Name = "Barrel"
+	barrel.Parent = model
+	local tip = newPart(main) -- rounded end
+	tip.Shape = Enum.PartType.Ball
+	tip.Size = Vector3.new(thick, thick, thick)
+	tip.CFrame = CFrame.new(length - thick / 2, 0, 0)
+	tip.Parent = model
+
+	if style.Core then
+		local core = cylinder(length * 0.45, length - thick / 2, thick * 0.45, {
+			Material = Enum.Material.Neon,
+			Color = style.Core,
+		})
+		core.Parent = model
+	end
+
+	for _, ring in style.Rings or {} do
+		local x = length * ring.At
+		local diameter = if ring.At >= 0.62 then thick * 1.06 else thick * 0.8
+		cylinder(x - 0.07, x + 0.07, diameter, {
+			Material = if ring.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+			Color = ring.Color,
+		}).Parent =
+			model
+	end
+
+	if style.Spikes then
+		local count = 12
+		for i = 1, count do
+			local x = length * (0.66 + 0.3 * ((i - 1) % 4) / 3)
+			local angle = (i / count) * math.pi * 2 + ((i - 1) % 4) * 0.5
+			local spike = newPart({
+				Material = Enum.Material.Metal,
+				Color = style.Spikes,
+				Size = Vector3.new(0.09, 0.32, 0.09),
+			})
+			spike.CFrame = CFrame.new(x, 0, 0) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, thick / 2 + 0.12, 0)
+			spike.Parent = model
+		end
+	end
+
+	if style.Branch then
+		local stub = cylinder(-0.25, 0.25, thick * 0.55, main)
+		stub.CFrame = CFrame.new(length * 0.55, thick * 0.35, 0) * CFrame.Angles(0, 0, math.rad(40))
+		stub.Parent = model
+	end
+
+	if style.Light then
+		addLight(barrel, style.Light)
+	end
+	if style.Sparkles then
+		addSparkles(barrel, style.Sparkles)
+	end
+
+	weldAll(model, handle)
+	return model
+end
+
+----------------------------------------------------------------------
+-- Balls
+----------------------------------------------------------------------
+
+Skins.BALL_SIZE = 1.2
+
+-- Returns a ball Model; its PrimaryPart is the ball itself (decorations are welded to it).
+-- Move it with model.PrimaryPart.CFrame = ... (or model:PivotTo).
+function Skins.BuildBall(def): Model
+	local style: BallStyle = BALL_STYLES[def.Id] or {}
+	local size = Skins.BALL_SIZE
+	local model = Instance.new("Model")
+	model.Name = "Ball"
+
+	local ball = newPart({
+		Name = "BallCore",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(size, size, size),
+		Material = style.Material or Enum.Material.SmoothPlastic,
+		Color = style.Color or def.Color,
+		Reflectance = style.Reflectance or 0,
+	})
+	ball.Parent = model
+	model.PrimaryPart = ball
+
+	if style.Stitches then
+		-- A baseball-style seam: a curve that wraps around the ball twice.
+		local points = 28
+		for i = 1, points do
+			local t = (i / points) * math.pi * 2
+			local dir = Vector3.new(
+				math.cos(t) + 0.45 * math.cos(3 * t),
+				math.sin(t) - 0.45 * math.sin(3 * t),
+				1.1 * math.sin(2 * t)
+			).Unit
+			local t2 = t + 0.05
+			local dir2 = Vector3.new(
+				math.cos(t2) + 0.45 * math.cos(3 * t2),
+				math.sin(t2) - 0.45 * math.sin(3 * t2),
+				1.1 * math.sin(2 * t2)
+			).Unit
+			local position = dir * (size / 2)
+			local stitch = newPart({
+				Material = Enum.Material.SmoothPlastic,
+				Color = style.Stitches,
+				Size = Vector3.new(0.06, 0.05, 0.16),
+			})
+			stitch.CFrame = CFrame.lookAt(position, position + (dir2 - dir), dir)
+			stitch.Parent = model
+		end
+	end
+
+	if style.Shell then
+		local shell = newPart({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size * 1.3,
+			Material = Enum.Material.ForceField,
+			Color = style.Shell,
+		})
+		shell.Parent = model
+	end
+
+	if style.Light then
+		addLight(ball, style.Light)
+	end
+	if style.Sparkles then
+		addSparkles(ball, style.Sparkles)
+	end
+	if style.Fire then
+		local fire = Instance.new("Fire")
+		fire.Color = style.Fire
+		fire.SecondaryColor = Color3.fromRGB(255, 220, 80)
+		fire.Size = 2
+		fire.Heat = 4
+		fire.Parent = ball
+	end
+
+	ball:SetAttribute("TrailColor", style.Trail or style.Color or def.Color)
+	weldAll(model, ball)
+	return model
+end
+
+----------------------------------------------------------------------
+-- Shop previews
+----------------------------------------------------------------------
+
+-- Fills a ViewportFrame with a 3D preview of a bat or ball.
+function Skins.FillViewport(viewport: ViewportFrame, def, isBat: boolean)
+	viewport:ClearAllChildren()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 35
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	viewport.LightDirection = Vector3.new(-1, -1, -1)
+	viewport.Ambient = Color3.fromRGB(170, 170, 170)
+
+	if isBat then
+		local bat = Skins.BuildBat(def)
+		-- Tilt it diagonally so it fills the frame nicely
+		bat:PivotTo(CFrame.Angles(0, 0, math.rad(28)))
+		bat.Parent = viewport
+		local center = bat:GetBoundingBox().Position
+		camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0.3, 6.2), center)
+	else
+		local ball = Skins.BuildBall(def)
+		ball.Parent = viewport
+		camera.CFrame = CFrame.lookAt(Vector3.new(1.2, 0.9, 2.6), Vector3.zero)
+	end
+end
+
+return Skins

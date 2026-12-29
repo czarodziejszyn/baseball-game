@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Pets = require(Shared.Pets)
 local Worlds = require(Shared.Worlds)
+local Skins = require(Shared.Skins)
 
 local UI = require(script.Parent.UI)
 local ClientState = require(script.Parent.ClientState)
@@ -34,29 +35,49 @@ local defs: { [string]: { Title: string, Build: (Frame) -> (any) -> () } } = {}
 -- Shared row helper
 ----------------------------------------------------------------------
 
--- A list row: colored circle, title, subtitle, and a button on the right.
-local function row(parent: Instance, order: number, color: Color3, title: string, subtitle: string)
+-- A list row: colored circle (or a 3D preview), title, subtitle, and a button on the right.
+-- `preview`: optional function that fills a ViewportFrame (used for bat/ball skins).
+local function row(
+	parent: Instance,
+	order: number,
+	color: Color3,
+	title: string,
+	subtitle: string,
+	preview: ((ViewportFrame) -> ())?
+)
 	local frame = UI.new("Frame", {
 		Size = UDim2.new(1, -10, 0, 58),
 		BackgroundColor3 = T.Panel2,
 		LayoutOrder = order,
 		Parent = parent,
 	}, { UI.corner(8) })
-	UI.new("Frame", {
-		Position = UDim2.fromOffset(9, 9),
-		Size = UDim2.fromOffset(40, 40),
-		BackgroundColor3 = color,
-		Parent = frame,
-	}, { UI.round(), UI.border(Color3.new(0, 0, 0), 2) })
+	local textX = 58
+	if preview then
+		local viewport = UI.new("ViewportFrame", {
+			Position = UDim2.fromOffset(6, 4),
+			Size = UDim2.fromOffset(66, 50),
+			BackgroundColor3 = T.Panel,
+			Parent = frame,
+		}, { UI.corner(6) })
+		preview(viewport)
+		textX = 80
+	else
+		UI.new("Frame", {
+			Position = UDim2.fromOffset(9, 9),
+			Size = UDim2.fromOffset(40, 40),
+			BackgroundColor3 = color,
+			Parent = frame,
+		}, { UI.round(), UI.border(Color3.new(0, 0, 0), 2) })
+	end
 	UI.label({
-		Position = UDim2.fromOffset(58, 6),
+		Position = UDim2.fromOffset(textX, 6),
 		Size = UDim2.new(1, -210, 0, 26),
 		Text = title,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = frame,
 	}, { UI.textStroke(1.5) })
 	UI.label({
-		Position = UDim2.fromOffset(58, 32),
+		Position = UDim2.fromOffset(textX, 32),
 		Size = UDim2.new(1, -210, 0, 20),
 		Text = subtitle,
 		TextColor3 = T.SubText,
@@ -127,7 +148,9 @@ defs.Shop = {
 					Format.Distance(item.Power * Config.Swing.PerfectPowerMax * Config.Swing.PerfectContactMax)
 				)
 				else "Luck: x" .. item.Luck .. " (better pet odds)"
-			local frame = row(list, order, item.Color, item.Name, stat)
+			local frame = row(list, order, item.Color, item.Name, stat, function(viewport)
+				Skins.FillViewport(viewport, item, isBat)
+			end)
 			if equipped then
 				rowButton(frame, "EQUIPPED", T.Grey)
 			elseif owned then
