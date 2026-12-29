@@ -209,8 +209,8 @@ end
 	The batter (with the whole raised bat) stands in the left part of the screen and the contact point is just
 	left of center, so the swing UI at the bottom center covers neither.
 ]]
-local TV_CAMERA_OFFSET = Vector3.new(14, 5, 7)
-local TV_LOOK_OFFSET = Vector3.new(5, 1.2, -1) -- aim to the right of the contact point, so the batter sits on the left
+local TV_CAMERA_OFFSET = Vector3.new(16, 6, 8)
+local TV_LOOK_OFFSET = Vector3.new(6, 1.8, -1) -- aim to the right of the contact point, so the batter sits on the left
 local TV_FOV = 62
 local SLOWMO_FOV = 50 -- zooms in during the slow motion
 

@@ -298,7 +298,7 @@ end
 	and hits the ball out toward the field (+Z).
 ]]
 -- Where the bat's sweet spot is in the Contact pose (computed from the R15 rig; see BatterAnimator).
-Worlds.ContactOffset = Vector3.new(-4.58, -1.18, 2.87)
+Worlds.ContactOffset = Vector3.new(-5.24, -1.49, 3.53)
 Worlds.PitchOffset = Vector3.new(0, 0.4, 20) -- pitching machine mouth, relative to the contact point
 
 -- Seconds the ball is in the air (at full speed) for a landing at Z = landZ (studs from the plate).
