@@ -150,9 +150,9 @@ local function onRequestSwing(player: Player)
 		return nil -- previous ball hasn't landed yet
 	end
 
-	if not WorldService.IsAtPlate(player) then
-		WorldService.TeleportToPlate(player)
-	end
+	-- Always snap exactly onto the batting spot (position and facing), so the swing lines up with the ball.
+	-- The client locks movement until the swing is over.
+	WorldService.TeleportToPlate(player)
 
 	local world = Worlds.ById[data.CurrentWorld] or Worlds.ById[1]
 	local streak = streaks[player] or 0
@@ -206,9 +206,12 @@ function SwingService.SetAutoSwing(player: Player, data, enabled: boolean)
 	return true
 end
 
--- Drops the player's unfinished swing (e.g. when they travel to another world).
+-- Drops the player's unfinished swing (e.g. when they travel to another world or press Cancel).
 function SwingService.CancelSwing(player: Player)
-	pending[player] = nil
+	if pending[player] then
+		pending[player] = nil
+		Remotes.SwingCancel:FireAllClients(player)
+	end
 end
 
 function SwingService.Release(player: Player)

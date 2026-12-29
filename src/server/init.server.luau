@@ -163,6 +163,10 @@ end
 function Actions.SetAutoSwing(player, data, enabled)
 	return SwingService.SetAutoSwing(player, data, enabled == true)
 end
+function Actions.CancelSwing(player)
+	SwingService.CancelSwing(player)
+	return true
+end
 function Actions.ReturnToPlate(player)
 	WorldService.TeleportToPlate(player)
 	return true

@@ -499,6 +499,9 @@ function BallRenderer.Start()
 	}, { UI.textStroke(3) })
 
 	Remotes.BallHit.OnClientEvent:Connect(onBallHit)
+	Remotes.SwingCancel.OnClientEvent:Connect(function(hitter: Player)
+		BatterAnimator.Reset(hitter.Character)
+	end)
 	Remotes.SwingStance.OnClientEvent:Connect(function(hitter: Player, origin: Vector3?)
 		BatterAnimator.Stance(hitter.Character)
 		if hitter == player and typeof(origin) == "Vector3" then

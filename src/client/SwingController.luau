@@ -5,6 +5,8 @@
 	  2. A horizontal line sweeps up/down over the ball -> click when it's in the middle.
 	  3. A vertical line sweeps left/right over the ball -> click when it's in the middle.
 	Start a swing with the SWING button or the E key. Click / tap / Space for the 3 clicks.
+	Cancel with the Cancel button, Q, or B on a gamepad.
+	Your character can't walk, jump or turn from the moment you press SWING until the follow-through ends.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -44,7 +46,7 @@ local LABEL_COLORS = {
 local BALL_SIZE = 200
 
 -- UI references
-local gui, overlay, container, stageLabel, streakLabel
+local gui, overlay, container, stageLabel, streakLabel, cancelButton
 local powerFill, ballFrame, hLine, vLine
 local resultFrame, resultTitle, resultDistance, resultPet
 local autoLabel
@@ -61,6 +63,57 @@ local resultCounter = 0
 local beforeSwing: (() -> string?)? = nil
 local busyUntil = 0 -- no new swing until the previous ball has landed
 local lastBusyHint = 0
+
+----------------------------------------------------------------------
+-- Movement lock (the batter has to stay on the spot for the swing to line up with the ball)
+----------------------------------------------------------------------
+
+type SavedMovement = { humanoid: Humanoid, walk: number, jumpPower: number, jumpHeight: number, autoRotate: boolean }
+local savedMovement: SavedMovement? = nil
+local lockToken = 0
+
+local function lockMovement()
+	lockToken += 1
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or savedMovement then
+		return
+	end
+	savedMovement = {
+		humanoid = humanoid,
+		walk = humanoid.WalkSpeed,
+		jumpPower = humanoid.JumpPower,
+		jumpHeight = humanoid.JumpHeight,
+		autoRotate = humanoid.AutoRotate,
+	}
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+	humanoid.AutoRotate = false
+	humanoid:Move(Vector3.zero)
+end
+
+local function unlockMovement()
+	lockToken += 1
+	local saved = savedMovement
+	savedMovement = nil
+	if saved and saved.humanoid.Parent then
+		saved.humanoid.WalkSpeed = saved.walk
+		saved.humanoid.JumpPower = saved.jumpPower
+		saved.humanoid.JumpHeight = saved.jumpHeight
+		saved.humanoid.AutoRotate = saved.autoRotate
+	end
+end
+
+-- Unlock after `seconds`, unless something locked again in the meantime.
+local function unlockAfter(seconds: number)
+	local token = lockToken
+	task.delay(seconds, function()
+		if lockToken == token then
+			unlockMovement()
+		end
+	end)
+end
 
 local function buildGui()
 	gui = UI.new("ScreenGui", {
@@ -81,6 +134,21 @@ local function buildGui()
 		ZIndex = 10, -- on top (it's invisible) so it always receives the clicks
 		Parent = gui,
 	})
+
+	-- Cancel button (above the click catcher, so clicking it doesn't count as a swing click)
+	cancelButton = UI.button({
+		Name = "CancelSwing",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -92),
+		Size = UDim2.fromOffset(150, 38),
+		Text = "Cancel (Q)",
+		BackgroundColor3 = UI.Theme.Red,
+		Visible = false,
+		ZIndex = 11,
+		Parent = gui,
+	}, function()
+		SwingController.CancelSwing()
+	end)
 
 	-- Bottom center of the screen (the batting camera keeps the batter on the left, clear of it)
 	container = UI.new("Frame", {
@@ -330,7 +398,9 @@ local function endSwing()
 	stage = 0
 	params = nil
 	overlay.Visible = false
+	cancelButton.Visible = false
 	ContextActionService:UnbindAction("SwingClick")
+	ContextActionService:UnbindAction("SwingCancel")
 	if renderConnection then
 		renderConnection:Disconnect()
 		renderConnection = nil
@@ -347,7 +417,9 @@ local function finishSwing()
 		renderConnection = nil
 	end
 	overlay.Visible = false
+	cancelButton.Visible = false
 	ContextActionService:UnbindAction("SwingClick")
+	ContextActionService:UnbindAction("SwingCancel")
 	stageLabel.Text = "..."
 
 	local result = Remotes.SubmitSwing:InvokeServer(p.Token, clicks[1], clicks[2], clicks[3])
@@ -355,7 +427,10 @@ local function finishSwing()
 		Notifications.Show(if type(result) == "table" then result.Error else "Swing failed", "Error")
 		BatterAnimator.Reset(player.Character)
 		BallRenderer.EndBattingCamera()
+		unlockMovement()
 	else
+		-- Stay on the spot until the bat has met the ball and the follow-through is done
+		unlockAfter(Config.Swing.ContactDelay + Config.Swing.PerfectHitStop + 1)
 		-- Show the server's verdict on the UI (should match what the player saw).
 		powerFill.Size = UDim2.fromScale(1, result.Power)
 		setLine(hLine, true, result.V)
@@ -412,11 +487,7 @@ local function render()
 	end
 	local t = os.clock() - startClock
 	if t > Config.Swing.MaxSwingDuration - 1 then
-		Notifications.Show("Swing timed out", "Error")
-		BatterAnimator.Reset(player.Character)
-		BallRenderer.EndBattingCamera()
-		container.Visible = false
-		endSwing()
+		SwingController.CancelSwing("Swing timed out")
 		return
 	end
 	if stage == 1 then
@@ -457,9 +528,11 @@ function SwingController.StartSwing()
 	end
 	swinging = true
 	swingId += 1
+	lockMovement() -- right away, so the character can't run off while the server snaps it onto the spot
 	local newParams = Remotes.RequestSwing:InvokeServer()
 	if not newParams then
 		swinging = false
+		unlockMovement()
 		return
 	end
 	params = newParams
@@ -482,6 +555,14 @@ function SwingController.StartSwing()
 	container.Visible = true
 	overlay.Visible = true
 
+	cancelButton.Visible = true
+	ContextActionService:BindActionAtPriority("SwingCancel", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			SwingController.CancelSwing()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Q, Enum.KeyCode.ButtonB)
+
 	ContextActionService:BindActionAtPriority("SwingClick", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			onClick()
@@ -492,12 +573,34 @@ function SwingController.StartSwing()
 	renderConnection = RunService.RenderStepped:Connect(render)
 end
 
+-- Cancels the swing in progress (button, Q / gamepad B, or timeout). The server drops it too.
+function SwingController.CancelSwing(message: string?)
+	if not swinging or not params or stage > 3 then
+		return -- nothing to cancel (or the 3 clicks are already being submitted)
+	end
+	endSwing()
+	container.Visible = false
+	BatterAnimator.Reset(player.Character)
+	BallRenderer.EndBattingCamera()
+	unlockMovement()
+	Notifications.Show(message or "Swing cancelled", "Info")
+	task.spawn(function()
+		Remotes.Action:InvokeServer("CancelSwing")
+	end)
+end
+
 function SwingController.IsSwinging(): boolean
 	return swinging
 end
 
 function SwingController.Start()
 	buildGui()
+
+	-- A new character starts with normal movement; forget the old one's saved values.
+	player.CharacterAdded:Connect(function()
+		savedMovement = nil
+		lockToken += 1
+	end)
 
 	overlay.InputBegan:Connect(function(input)
 		if

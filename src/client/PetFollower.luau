@@ -22,6 +22,7 @@ local PetFollower = {}
 
 local SPACING = 3.6 -- between pets in a row
 local ANIMATE_DISTANCE = 160 -- pets further from the camera only move (no tail/wing animation)
+local DRAW_DISTANCE = 220 -- pets further from the camera aren't drawn at all (detailed pets have many parts)
 
 type Joint = { weld: Weld, base: CFrame, anim: string, side: number }
 type PetState = {
@@ -33,6 +34,7 @@ type PetState = {
 	velocity: Vector3,
 	facing: Vector3,
 	phase: number,
+	shown: boolean,
 }
 
 local folder: Folder
@@ -83,6 +85,7 @@ local function makePet(def, index: number): PetState
 		velocity = Vector3.zero,
 		facing = Vector3.new(0, 0, -1),
 		phase = index * 1.7,
+		shown = true,
 	}
 end
 
@@ -256,7 +259,13 @@ local function update(dt: number)
 					position + Vector3.new(0, lift, 0) + look
 				) * spin * tilt
 
-				if (position - cameraPos).Magnitude < ANIMATE_DISTANCE then
+				local toCamera = (position - cameraPos).Magnitude
+				local show = toCamera < DRAW_DISTANCE
+				if show ~= pet.shown then
+					pet.shown = show
+					pet.model.Parent = if show then folder else nil
+				end
+				if show and toCamera < ANIMATE_DISTANCE then
 					animateJoints(pet, t, moving)
 				end
 			end
