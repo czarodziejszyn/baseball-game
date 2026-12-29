@@ -271,8 +271,28 @@ function Skins.BuildBat(def): Model
 	local model = Instance.new("Model")
 	model.Name = "BatModel"
 
+	--[[
+		Real baseball bat profile (fractions of the length):
+		  knob (flared, rounded) | thin handle 0 - 0.36 | smooth taper 0.36 - 0.68 | barrel 0.68 - 0.985 | rounded end cap
+		The handle is about 36% as thick as the barrel, like a real bat.
+		A twig (style.Branch) is just a straight stick.
+	]]
+	local isStick = style.Branch == true
+	local handleD = if isStick then thick else thick * 0.36
+	local HANDLE_END, BARREL_START, BARREL_END = 0.36, 0.68, 0.985
+	local function diameterAt(fraction: number): number
+		if isStick or fraction >= BARREL_START then
+			return thick
+		elseif fraction <= HANDLE_END then
+			return handleD
+		end
+		local t = (fraction - HANDLE_END) / (BARREL_START - HANDLE_END)
+		t = t * t * (3 - 2 * t) -- smooth S-curve like a real taper
+		return handleD + (thick - handleD) * t
+	end
+
 	-- Handle (the root part), with grip tape if the style has it
-	local handle = cylinder(0, length * 0.42, thick * 0.5, {
+	local handle = cylinder(0, length * HANDLE_END, handleD, {
 		Name = "Handle",
 		Material = if style.Grip then Enum.Material.Fabric else main.Material,
 		Color = style.Grip or main.Color,
@@ -281,19 +301,46 @@ function Skins.BuildBat(def): Model
 	handle.Parent = model
 	model.PrimaryPart = handle
 
-	cylinder(-0.1 * Skins.BAT_SCALE, 0.04, thick * 0.8, main).Parent = model -- knob
-	cylinder(length * 0.42, length * 0.62, thick * 0.75, main).Parent = model -- taper
-	local barrel = cylinder(length * 0.62, length - thick / 2, thick, main)
+	-- Taper: many short segments that get gradually thicker (looks smooth)
+	local segments = if isStick then 1 else 20
+	for i = 1, segments do
+		local f0 = HANDLE_END + (BARREL_START - HANDLE_END) * (i - 1) / segments
+		local f1 = HANDLE_END + (BARREL_START - HANDLE_END) * i / segments
+		cylinder(length * f0, length * f1 + 0.01, diameterAt((f0 + f1) / 2), main).Parent = model
+	end
+
+	-- Barrel (its middle is the sweet spot)
+	local barrel = cylinder(length * BARREL_START, length * BARREL_END, thick, main)
 	barrel.Name = "Barrel"
 	barrel.Parent = model
-	local tip = newPart(main) -- rounded end
-	tip.Shape = Enum.PartType.Ball
-	tip.Size = Vector3.new(thick, thick, thick)
-	tip.CFrame = CFrame.new(length - thick / 2, 0, 0)
-	tip.Parent = model
+
+	-- Rounded end cap and flared knob: flattened spheres (SpecialMesh needs no uploaded asset)
+	local function ellipsoid(x: number, lengthX: number, diameter: number, props)
+		local p = newPart(props)
+		p.Size = Vector3.new(lengthX, diameter, diameter)
+		p.CFrame = CFrame.new(x, 0, 0)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		p.Parent = model
+		return p
+	end
+	ellipsoid(length * BARREL_END, thick * 0.45, thick * 0.98, main)
+	if not isStick then
+		local knobD = handleD * 1.9
+		cylinder(-knobD * 0.12, knobD * 0.05, knobD, main).Parent = model
+		ellipsoid(-knobD * 0.12, knobD * 0.3, knobD, main)
+		-- flare from the knob into the handle
+		cylinder(knobD * 0.05, knobD * 0.25, (knobD + handleD) / 2, {
+			Material = handle.Material,
+			Color = handle.Color,
+			Reflectance = handle.Reflectance,
+		}).Parent =
+			model
+	end
 
 	if style.Core then
-		local core = cylinder(length * 0.45, length - thick / 2, thick * 0.45, {
+		local core = cylinder(length * 0.55, length * BARREL_END, thick * 0.45, {
 			Material = Enum.Material.Neon,
 			Color = style.Core,
 		})
@@ -302,7 +349,7 @@ function Skins.BuildBat(def): Model
 
 	for _, ring in style.Rings or {} do
 		local x = length * ring.At
-		local diameter = if ring.At >= 0.62 then thick * 1.06 else thick * 0.8
+		local diameter = diameterAt(ring.At) * 1.06
 		cylinder(x - 0.07 * Skins.BAT_SCALE, x + 0.07 * Skins.BAT_SCALE, diameter, {
 			Material = if ring.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 			Color = ring.Color,
