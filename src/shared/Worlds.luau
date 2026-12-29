@@ -286,6 +286,30 @@ function Worlds.DistanceToStuds(world: WorldDef, distance: number): number
 	return math.clamp(Worlds.FeetToStuds(distance), Worlds.MinLandZ, Worlds.GetMapLength(world) - 15)
 end
 
+-- Inverse of FeetToStuds (used for the live distance counter while the ball flies).
+function Worlds.StudsToFeet(studs: number): number
+	local a = Worlds.CompressionDistance
+	return a * (math.exp(math.max(studs, 0) / (Worlds.StudsPerFootNear * a)) - 1)
+end
+
+-- Where the bat meets the ball, relative to the batting position (the batter faces +Z).
+Worlds.ContactOffset = Vector3.new(0, 1.2, 4.5)
+
+-- Seconds the ball is in the air for a landing at Z = landZ (studs from the plate).
+function Worlds.GetFlightDuration(landZ: number): number
+	local distanceStuds = landZ - (Worlds.ContactOffset.Z - 2)
+	return math.clamp(0.8 + distanceStuds / 550, 0.8, 4.5)
+end
+
+-- Timeline of one hit, shared by server (blocks the next swing) and client (animations, reveals).
+-- Returns: seconds until contact, seconds until landing, seconds until the next swing is allowed.
+function Worlds.GetHitTimeline(landZ: number, perfect: boolean): (number, number, number)
+	local s = Config.Swing
+	local contact = s.ContactDelay + (if perfect then s.PerfectHitStop else 0)
+	local landing = contact + Worlds.GetFlightDuration(landZ)
+	return contact, landing, landing + s.AfterLandingPause
+end
+
 function Worlds.GetOrigin(worldId: number): Vector3
 	return Vector3.new((worldId - 1) * Worlds.WorldSpacing, 0, 0)
 end

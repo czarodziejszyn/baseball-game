@@ -26,7 +26,7 @@ local Notifications = require(script.Parent.Notifications)
 local ClientState = require(script.Parent.ClientState)
 local PetReveal = require(script.Parent.PetReveal)
 local RecordBanner = require(script.Parent.RecordBanner)
-local BallRenderer = require(script.Parent.BallRenderer)
+local BatterAnimator = require(script.Parent.BatterAnimator)
 
 local SwingController = {}
 
@@ -58,6 +58,8 @@ local renderConnection: RBXScriptConnection? = nil
 local swingId = 0
 local resultCounter = 0
 local beforeSwing: (() -> string?)? = nil
+local busyUntil = 0 -- no new swing until the previous ball has landed
+local lastBusyHint = 0
 
 local function buildGui()
 	gui = UI.new("ScreenGui", {
@@ -256,14 +258,23 @@ local function showResult(result)
 	end)
 end
 
--- Record banner + pet crate reveal, timed to when the ball lands.
--- `revealAll`: manual swings reveal every kept pet; auto swings only reveal Rare+ or new discoveries.
-local function celebrateOnLanding(result, revealAll: boolean)
-	local delay = 0.8
-	if type(result.OriginZ) == "number" and type(result.LandZ) == "number" then
-		delay = BallRenderer.GetFlightDuration(result.OriginZ, result.LandZ)
+-- Everything about the result waits until the ball lands: distance popup, record banner, pet reveal.
+-- Manual swings reveal every kept pet; auto swings only reveal Rare+ or new discoveries.
+local function onLanding(result, manual: boolean)
+	local landing, nextSwing = 1, 1.2
+	if type(result.LandZ) == "number" then
+		local _
+		_, landing, nextSwing = Worlds.GetHitTimeline(result.LandZ, result.Perfect == true)
 	end
-	task.delay(delay, function()
+	busyUntil = math.max(busyUntil, os.clock() + nextSwing)
+
+	task.delay(landing, function()
+		if manual then
+			showResult(result)
+		else
+			autoLabel.Text = ("AUTO: %s → %s"):format(Format.Distance(result.Distance), petLine(result.Pet))
+		end
+
 		if result.PassedWall then
 			local data = ClientState.Data
 			local world = data and Worlds.ById[data.CurrentWorld]
@@ -278,7 +289,7 @@ local function celebrateOnLanding(result, revealAll: boolean)
 		end
 
 		local def = Pets.ById[result.Pet.PetId]
-		local worthShowing = revealAll
+		local worthShowing = manual
 			or result.Pet.NewDiscovery
 			or (def ~= nil and Pets.RarityOrder[def.Rarity] >= Pets.RarityOrder.Rare)
 		if worthShowing then
@@ -330,14 +341,14 @@ local function finishSwing()
 	local result = Remotes.SubmitSwing:InvokeServer(p.Token, clicks[1], clicks[2], clicks[3])
 	if type(result) ~= "table" or result.Error then
 		Notifications.Show(if type(result) == "table" then result.Error else "Swing failed", "Error")
+		BatterAnimator.Reset(player.Character)
 	else
 		-- Show the server's verdict on the UI (should match what the player saw).
 		powerFill.Size = UDim2.fromScale(1, result.Power)
 		setLine(hLine, true, result.V)
 		setLine(vLine, false, result.H)
 		stageLabel.Text = result.Label .. "!"
-		showResult(result)
-		celebrateOnLanding(result, true)
+		onLanding(result, true)
 	end
 
 	local thisSwing = swingId
@@ -389,6 +400,7 @@ local function render()
 	local t = os.clock() - startClock
 	if t > Config.Swing.MaxSwingDuration - 1 then
 		Notifications.Show("Swing timed out", "Error")
+		BatterAnimator.Reset(player.Character)
 		container.Visible = false
 		endSwing()
 		return
@@ -408,8 +420,20 @@ function SwingController.SetBeforeSwing(callback: () -> string?)
 	beforeSwing = callback
 end
 
+-- True when a new swing can start (not swinging, previous ball has landed).
+function SwingController.IsReady(): boolean
+	return not swinging and os.clock() >= busyUntil
+end
+
 function SwingController.StartSwing()
 	if swinging then
+		return
+	end
+	if os.clock() < busyUntil then
+		if os.clock() - lastBusyHint > 2 then
+			lastBusyHint = os.clock()
+			Notifications.Show("Wait for the ball to land!", "Info")
+		end
 		return
 	end
 	local blockedMessage = beforeSwing and beforeSwing()
@@ -480,8 +504,7 @@ function SwingController.Start()
 	end)
 
 	Remotes.AutoResult.OnClientEvent:Connect(function(result)
-		autoLabel.Text = ("AUTO: %s → %s"):format(Format.Distance(result.Distance), petLine(result.Pet))
-		celebrateOnLanding(result, false)
+		onLanding(result, false)
 	end)
 end
 

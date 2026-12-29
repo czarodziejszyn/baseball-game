@@ -16,6 +16,7 @@ local FUNCTIONS = {
 local EVENTS = {
 	"State", -- server -> client: full state snapshot
 	"BallHit", -- server -> all clients: someone hit a ball (for drawing it)
+	"SwingStance", -- server -> all clients: someone stepped up to swing (batting stance)
 	"AutoResult", -- server -> client: result of an auto swing
 	"Notify", -- server -> client: a message to show
 }

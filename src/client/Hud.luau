@@ -3,6 +3,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Format = require(Shared.Format)
@@ -89,7 +90,7 @@ function Hud.Start()
 	end
 
 	-- Bottom: SWING + Auto toggle
-	UI.button({
+	local swingButton = UI.button({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -30),
 		Size = UDim2.fromOffset(220, 70),
@@ -98,6 +99,16 @@ function Hud.Start()
 		Parent = gui,
 	}, function()
 		SwingController.StartSwing()
+	end)
+	-- Greyed out while a swing is in progress or the previous ball is still flying
+	local wasReady = true
+	RunService.Heartbeat:Connect(function()
+		local ready = SwingController.IsReady()
+		if ready ~= wasReady then
+			wasReady = ready
+			swingButton.BackgroundColor3 = if ready then T.Accent else T.Grey
+			swingButton.Text = if ready then "SWING! (E)" else "..."
+		end
 	end)
 	local autoButton = UI.button({
 		AnchorPoint = Vector2.new(0, 1),

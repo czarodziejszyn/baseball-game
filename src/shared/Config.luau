@@ -122,6 +122,12 @@ Config.Swing = {
 	GlovesISpeed = 0.85,
 	GlovesIISpeed = 0.7,
 
+	-- Hit sequence timing (seconds): ball toss + swing until contact, and the freeze on a PERFECT hit.
+	-- The next swing is only possible after the ball has landed.
+	ContactDelay = 0.4,
+	PerfectHitStop = 0.12,
+	AfterLandingPause = 0.25,
+
 	-- Anti-exploit / flow
 	MinClickGap = 0.08, -- seconds between clicks the server accepts
 	MaxSwingDuration = 20, -- a swing that isn't finished in this many seconds is cancelled

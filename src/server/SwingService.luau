@@ -36,6 +36,8 @@ local pending: { [Player]: Pending } = {}
 local lastSwing: { [Player]: number } = {}
 local streaks: { [Player]: number } = {}
 local nextAuto: { [Player]: number } = {}
+-- Until when the player's previous ball is still in the air (no new swing before it lands).
+local busyUntil: { [Player]: number } = {}
 
 local function isValidNumber(x): boolean
 	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
@@ -85,6 +87,8 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 
 	local origin = WorldService.GetBattingCFrame(player).Position
 	local landZ = Worlds.DistanceToStuds(world, distance)
+	local _, _, nextSwing = Worlds.GetHitTimeline(landZ, evaluation.Perfect)
+	busyUntil[player] = os.clock() + nextSwing
 	Remotes.BallHit:FireAllClients(player, {
 		WorldId = world.Id,
 		Origin = origin,
@@ -93,6 +97,7 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 		Distance = distance,
 		BallId = data.EquippedBall,
 		Label = evaluation.Label,
+		Perfect = evaluation.Perfect,
 		Manual = manual,
 	})
 
@@ -104,6 +109,7 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 		V = evaluation.V,
 		H = evaluation.H,
 		PerfectPower = evaluation.PerfectPower,
+		Perfect = evaluation.Perfect,
 		Streak = if manual then streaks[player] or 0 else 0,
 		StreakBonus = streakBonus,
 		NewBest = newBest,
@@ -129,6 +135,9 @@ local function onRequestSwing(player: Player)
 	if now - (lastSwing[player] or 0) < Config.Swing.Cooldown then
 		return nil
 	end
+	if now < (busyUntil[player] or 0) then
+		return nil -- previous ball hasn't landed yet
+	end
 
 	if not WorldService.IsAtPlate(player) then
 		WorldService.TeleportToPlate(player)
@@ -148,6 +157,7 @@ local function onRequestSwing(player: Player)
 		PhaseH = rng:NextNumber(),
 	}
 	pending[player] = { Params = params, Started = now }
+	Remotes.SwingStance:FireAllClients(player)
 	return params
 end
 
@@ -186,6 +196,7 @@ function SwingService.Release(player: Player)
 	lastSwing[player] = nil
 	streaks[player] = nil
 	nextAuto[player] = nil
+	busyUntil[player] = nil
 end
 
 function SwingService.Start()
@@ -205,6 +216,7 @@ function SwingService.Start()
 					and GamepassService.Owns(player, "AutoSwing")
 					and not pending[player]
 					and now >= (nextAuto[player] or 0)
+					and now >= (busyUntil[player] or 0)
 				then
 					nextAuto[player] = now + Config.Swing.AutoSwingInterval
 					local result = resolveHit(player, data, SwingMath.AutoEvaluation(), false)
