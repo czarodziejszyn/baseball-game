@@ -270,7 +270,7 @@ local LOOKS: { [string]: any } = {
 		Main = rgb(235, 170, 105),
 		Second = rgb(255, 240, 220),
 		Pattern = "stripes",
-		PatternColor = rgb(195, 120, 60),
+		PatternColor = rgb(170, 95, 45),
 		Whiskers = true,
 	},
 	w1_bunny = { Kind = "Rabbit", Main = rgb(245, 243, 240), Second = rgb(255, 250, 248), EarInner = PINK, Nose = PINK },
@@ -913,6 +913,103 @@ local function backWings(b: Builder, at: Vector3, span: number, color: Color3, m
 end
 
 ----------------------------------------------------------------------
+-- Markings that lie flush on the skin
+----------------------------------------------------------------------
+
+-- An ellipsoid of the body: frame + half sizes (in unscaled pet space).
+type Shape = { cf: CFrame, h: Vector3 }
+
+-- The same ellipsoid `limb` builds between a and c.
+local function limbShape(a: Vector3, c: Vector3, width: number, depth: number): Shape
+	local dir = c - a
+	local length = dir.Magnitude * 1.15 + math.min(width, depth) * 0.4
+	return { cf = facing((a + c) / 2, dir), h = Vector3.new(width, depth, length) / 2 }
+end
+
+--[[
+	Where a ray from `origin` (inside the body) along `dir` leaves the body, made of several ellipsoids.
+	Returns the skin point and the outward surface normal there.
+]]
+local function surfaceHit(shapes: { Shape }, origin: Vector3, dir: Vector3): (Vector3, Vector3)
+	local bestT, best = 0, nil
+	for _, e in shapes do
+		local o = e.cf:PointToObjectSpace(origin) / e.h
+		local d = e.cf:VectorToObjectSpace(dir) / e.h
+		local a = d:Dot(d)
+		local bq = 2 * o:Dot(d)
+		local cq = o:Dot(o) - 1
+		local disc = bq * bq - 4 * a * cq
+		if disc >= 0 then
+			local t = (-bq + math.sqrt(disc)) / (2 * a)
+			if t > bestT then
+				bestT, best = t, e
+			end
+		end
+	end
+	local point = origin + dir * bestT
+	if not best then
+		return point, dir.Unit
+	end
+	local lp = best.cf:PointToObjectSpace(point)
+	local normal = best.cf:VectorToWorldSpace(lp / (best.h * best.h)).Unit
+	return point, normal
+end
+
+-- A thin patch lying on the skin at `point` (normal `n`), long side along `along`. It only sticks out a hair,
+-- and being short and flat its ends dip under the curved skin, so it looks painted on.
+local function skinPatch(
+	b: Builder,
+	point: Vector3,
+	n: Vector3,
+	along: Vector3,
+	length: number,
+	width: number,
+	color: Color3
+)
+	local t = along - n * along:Dot(n)
+	if t.Magnitude < 1e-4 then
+		t = n:Cross(Vector3.new(0, 0, 1))
+	end
+	local cf = CFrame.fromMatrix(point - n * 0.013, t.Unit, n)
+	ell(b, Vector3.new(length, 0.032, width), cf, color)
+end
+
+--[[
+	A stripe painted around the body at z0: from one side over the back to the other side (not the belly),
+	slightly wavy and thinner toward its ends.
+]]
+local function bodyStripe(
+	b: Builder,
+	shapes: { Shape },
+	center: Vector3,
+	z0: number,
+	width: number,
+	color: Color3,
+	wave: number
+)
+	local steps = 9
+	local points = {}
+	for i = 0, steps do
+		local a = math.rad(-25 + 230 * i / steps)
+		local origin = Vector3.new(center.X, center.Y, z0 + wave * math.sin(a * 3))
+		local p, n = surfaceHit(shapes, origin, Vector3.new(math.cos(a), math.sin(a), 0))
+		points[i] = { p = p, n = n, a = a }
+	end
+	for i = 0, steps - 1 do
+		local p0, p1 = points[i], points[i + 1]
+		local mid = (p0.p + p1.p) / 2
+		local _, n = surfaceHit(
+			shapes,
+			Vector3.new(center.X, center.Y, mid.Z),
+			(mid - Vector3.new(center.X, center.Y, mid.Z)).Unit
+		)
+		local fromTop = math.abs(math.deg((p0.a + p1.a) / 2) - 90) / 115
+		local w = width * (1 - fromTop * 0.65)
+		skinPatch(b, mid, n, p1.p - p0.p, (p1.p - p0.p).Magnitude * 1.2, w, color)
+	end
+end
+
+----------------------------------------------------------------------
 -- Four-legged pets
 ----------------------------------------------------------------------
 
@@ -1179,6 +1276,7 @@ local function quadruped(b: Builder)
 			end
 		end
 	end
+	local thighs: { Shape } = {}
 	for _, side in { -1, 1 } do
 		local x = side * Bx * 0.31
 		-- front leg
@@ -1190,13 +1288,14 @@ local function quadruped(b: Builder)
 		limb(b, elbow, wrist, legW, legW, if S.Socks then lower else main)
 		limb(b, wrist, paw + Vector3.new(0, 0.05, -0.02), legW * 0.85, legW * 0.85, lower)
 		foot(paw)
-		-- hind leg (bent: knee forward, hock back)
-		local hip = Vector3.new(x, spineY + 0.03, Bz * 0.28)
-		local stifle = Vector3.new(x, L * 0.6, Bz * 0.2)
-		local hock = Vector3.new(x, L * 0.3, Bz * 0.4)
-		local hpaw = Vector3.new(x, 0.06, Bz * 0.34)
-		limb(b, hip + Vector3.new(0, 0.08, 0), stifle, Bx * 0.42, Bx * 0.52, main)
-		limb(b, stifle, hock, legW * 1.05, legW * 1.05, if S.Socks then lower else main)
+		-- hind leg: a big thigh, a gentle bend at the knee and the hock, and a near-vertical foot
+		local hip = Vector3.new(x, spineY + 0.03, Bz * 0.3)
+		local stifle = Vector3.new(x, L * 0.52, Bz * 0.26)
+		local hock = Vector3.new(x, L * 0.24, Bz * 0.35)
+		local hpaw = Vector3.new(x, 0.06, Bz * 0.33)
+		limb(b, hip + Vector3.new(0, 0.08, 0), stifle, Bx * 0.44, Bx * 0.56, main)
+		table.insert(thighs, limbShape(hip + Vector3.new(0, 0.08, 0), stifle, Bx * 0.44, Bx * 0.56))
+		limb(b, stifle, hock, legW * 1.3, legW * 1.4, if S.Socks then lower else main) -- muscular lower thigh
 		limb(b, hock, hpaw + Vector3.new(0, 0.05, 0), legW * 0.85, legW * 0.85, lower)
 		foot(hpaw)
 		if S.Fluffy then
@@ -1291,42 +1390,52 @@ local function quadruped(b: Builder)
 
 	-- Coat patterns
 	local pc = S.PatternColor or BLACK
+	-- the body and head as ellipsoids, to paint markings exactly on the skin
+	local bodyShapes: { Shape } = {
+		{ cf = CFrame.new(chest), h = Vector3.new(Bx, By * 1.05, Bz * 0.56) / 2 },
+		{ cf = CFrame.new(hips), h = Vector3.new(Bx * 0.93, By * 0.95, Bz * 0.52) / 2 },
+		{ cf = CFrame.new(0, spineY - By * 0.03, 0), h = Vector3.new(Bx * 0.86, By * 0.84, Bz * 0.62) / 2 },
+	}
+	local headShapes: { Shape } = { { cf = CFrame.new(hc), h = Vector3.new(H * 0.88, H * 0.8, H * 0.95) / 2 } }
+	local bodyCenter = Vector3.new(0, spineY, 0)
 	if S.Pattern == "stripes" then
-		for k = 0, 6 do
-			local z = -Bz * 0.42 + k * Bz * 0.14
-			ell(
-				b,
-				Vector3.new(Bx * 1.02, By * 1.02, 0.07),
-				CFrame.new(0, spineY + 0.02, z) * CFrame.Angles(math.rad((k % 2) * 8 - 4), 0, 0),
-				pc
-			)
+		local count = if S.Species == "bigcat" then 8 else 6
+		for k = 0, count - 1 do
+			local z = -Bz * 0.4 + k * Bz * 0.8 / (count - 1)
+			bodyStripe(b, bodyShapes, bodyCenter, z, Bx * (if S.Species == "bigcat" then 0.1 else 0.08), pc, 0.04)
 		end
-		for _, side in { -1, 1 } do
-			for k = 0, 1 do
-				local y = L * (0.75 + k * 0.2)
-				ell(b, Vector3.new(Bx * 0.44, 0.06, Bx * 0.54), CFrame.new(side * Bx * 0.31, y, Bz * 0.26), pc)
+		-- stripes on the outside of the thighs
+		for _, thigh in thighs do
+			local center = thigh.cf.Position
+			local side = if center.X > 0 then 1 else -1
+			for k = -1, 1, 2 do
+				local p, n = surfaceHit({ thigh }, center + Vector3.new(0, k * 0.12, 0), Vector3.new(side, 0, 0))
+				skinPatch(b, p, n, Vector3.new(0, 0.3 * k, -1), Bx * 0.32, Bx * 0.07, pc)
 			end
-			ell(
-				b,
-				Vector3.new(0.05, H * 0.22, 0.04),
-				CFrame.new(hc + Vector3.new(side * H * 0.12, H * 0.3, -H * 0.36)) * CFrame.Angles(math.rad(-40), 0, 0),
-				pc
-			)
+		end
+		-- forehead stripes
+		for _, dx in { -0.35, 0, 0.35 } do
+			local p, n = surfaceHit(headShapes, hc, Vector3.new(dx, 0.8, -0.55).Unit)
+			skinPatch(b, p, n, Vector3.new(0, 1, 0.4), H * 0.22, H * 0.045, pc)
 		end
 	elseif S.Pattern == "spots" then
-		patches(b, Vector3.new(0, spineY, 0), Vector3.new(Bx * 0.5, By * 0.5, Bz * 0.45), {
-			Vector3.new(0.7, 0.5, -0.3),
-			Vector3.new(-0.6, 0.6, 0.4),
-			Vector3.new(0.2, 0.9, 0.5),
-			Vector3.new(-0.3, 0.8, -0.4),
-		}, Bx * 0.55, pc)
-		-- patch over one eye
-		ell(
-			b,
-			Vector3.new(H * 0.36, H * 0.34, H * 0.2),
-			facing(hc + Vector3.new(H * 0.25, H * 0.14, -H * 0.32), Vector3.new(0.6, 0.2, -0.8)),
-			pc
-		)
+		-- irregular patches (two overlapping blobs each), flush with the skin
+		for i, d in
+			{
+				Vector3.new(0.75, 0.55, -0.35),
+				Vector3.new(-0.65, 0.7, 0.45),
+				Vector3.new(0.15, 1, 0.55),
+			}
+		do
+			local p, n = surfaceHit(bodyShapes, bodyCenter, d.Unit)
+			local size = Bx * (0.42 + (i % 2) * 0.12)
+			skinPatch(b, p, n, Vector3.new(0, 0, 1), size, size * 0.75, pc)
+			local p2, n2 = surfaceHit(bodyShapes, bodyCenter, (d + Vector3.new(0.1, -0.15, 0.25)).Unit)
+			skinPatch(b, p2, n2, Vector3.new(0.3, 0, 1), size * 0.7, size * 0.55, pc)
+		end
+		-- patch around one eye, painted on the head
+		local p, n = surfaceHit(headShapes, hc, Vector3.new(0.55, 0.25, -0.8).Unit)
+		skinPatch(b, p, n, Vector3.new(0, 1, 0), H * 0.36, H * 0.32, pc)
 	elseif S.Pattern == "mask" then
 		ell(b, Vector3.new(H * 0.92, H * 0.24, H * 0.93), CFrame.new(hc + Vector3.new(0, H * 0.07, -0.01)), pc)
 	elseif S.Pattern == "stars" then
