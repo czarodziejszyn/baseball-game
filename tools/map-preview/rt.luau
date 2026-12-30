@@ -46,7 +46,9 @@ local function fill(shape, cf, size, material)
 	local p = roblox.Instance.new("Part")
 	p.Shape = shape
 	p.Size = size
-	p.CFrame = cf
+	-- water replaces the ground it overlaps in Roblox; here it's a part, so lift it a hair above
+	-- coplanar ground to be visible
+	p.CFrame = if material.Name == "Water" then cf + roblox.Vector3.new(0, 0.05, 0) else cf
 	local c = TERRAIN_COLORS[material.Name] or { 255, 0, 255 }
 	p.Color = roblox.Color3.fromRGB(c[1], c[2], c[3])
 	p.Material = material

@@ -96,6 +96,26 @@ function Ground.Mesa(center: Vector3, width: number, depth: number, height: numb
 	end
 end
 
+-- Open water (sea) over the rectangle x0..x1, z0..z1: replaces the ground down to `depth` studs.
+function Ground.Sea(x0: number, x1: number, z0: number, z1: number, depth: number)
+	local t = terrain()
+	local x = x0
+	while x < x1 do
+		local xTo = math.min(x + CHUNK, x1)
+		local z = z0
+		while z < z1 do
+			local zTo = math.min(z + CHUNK, z1)
+			t:FillBlock(
+				CFrame.new((x + xTo) / 2, -depth / 2, (z + zTo) / 2), -- water replaces the sand up to ground level
+				Vector3.new(xTo - x, depth, zTo - z),
+				Enum.Material.Water
+			)
+			z = zTo
+		end
+		x = xTo
+	end
+end
+
 -- Water sunk into the ground: a basin of `depth` studs over the rectangle.
 function Ground.Lake(center: Vector3, width: number, length: number, depth: number)
 	local t = terrain()

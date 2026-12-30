@@ -197,6 +197,31 @@ local BAT_STYLES: { [string]: BatStyle } = {
 		Light = rgb(140, 90, 255),
 		Sparkles = rgb(255, 255, 255),
 	},
+	w4_driftwood = {
+		Fx = { Kind = "Sparks", Color = rgb(250, 220, 150), Color2 = rgb(255, 250, 230) },
+		Material = Enum.Material.Wood,
+		Color = rgb(196, 176, 146),
+		Grip = rgb(40, 140, 170),
+	},
+	w4_coral = {
+		Fx = { Kind = "Crystal", Color = rgb(255, 140, 120), Color2 = rgb(255, 230, 220) },
+		Material = Enum.Material.SmoothPlastic,
+		Color = rgb(255, 118, 96),
+		Grip = rgb(250, 240, 230),
+		Rings = { { At = 0.7, Color = rgb(255, 210, 190) }, { At = 0.86, Color = rgb(255, 210, 190) } },
+	},
+	w4_tsunami = {
+		Fx = { Kind = "Electric", Color = rgb(60, 200, 255), Color2 = rgb(230, 250, 255) },
+		Material = Enum.Material.Neon,
+		Color = rgb(24, 120, 210),
+		Grip = rgb(10, 40, 80),
+		Rings = {
+			{ At = 0.68, Color = rgb(200, 250, 255), Neon = true },
+			{ At = 0.86, Color = rgb(120, 230, 255), Neon = true },
+		},
+		Light = rgb(80, 200, 255),
+		Sparkles = rgb(230, 250, 255),
+	},
 }
 
 local BALL_STYLES: { [string]: BallStyle } = {
@@ -269,6 +294,29 @@ local BALL_STYLES: { [string]: BallStyle } = {
 		Sparkles = rgb(255, 255, 255),
 		Trail = rgb(130, 110, 255),
 		Fx = { Kind = "Cosmic", Color = rgb(120, 100, 255), Color2 = rgb(255, 190, 255), Always = true },
+	},
+	w4_beachball = {
+		Color = rgb(250, 80, 70),
+		Bands = rgb(255, 255, 255), -- beach-ball stripes
+		Trail = rgb(255, 200, 120),
+		Fx = { Kind = "Sparks", Color = rgb(255, 200, 80), Color2 = rgb(255, 255, 230) },
+	},
+	w4_pearl = {
+		Material = Enum.Material.SmoothPlastic,
+		Color = rgb(246, 242, 236),
+		Reflectance = 0.35, -- pearly shine
+		Light = rgb(255, 245, 235),
+		Sparkles = rgb(255, 255, 255),
+		Trail = rgb(240, 230, 255),
+		Fx = { Kind = "Crystal", Color = rgb(240, 230, 255), Color2 = rgb(255, 255, 255), Always = true },
+	},
+	w4_sunstone = {
+		Material = Enum.Material.Neon,
+		Color = rgb(255, 170, 30),
+		Light = rgb(255, 190, 60),
+		Sparkles = rgb(255, 240, 160),
+		Trail = rgb(255, 140, 20),
+		Fx = { Kind = "Fire", Color = rgb(255, 150, 20), Color2 = rgb(255, 240, 150), Flame = true, Always = true },
 	},
 }
 

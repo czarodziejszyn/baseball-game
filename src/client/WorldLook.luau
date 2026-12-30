@@ -5,6 +5,7 @@
 	  Backyard - bright, clear midday
 	  Sandlot  - warm golden afternoon, low sun, long shadows
 	  Stadium  - dusk: pink-orange sky, the floodlights and lamp glows doing the work
+	  Beach    - tropical noon: high sun, clear turquoise-tinted air
 	The server's MapBuilder sets the Backyard look as the default (before the first state arrives).
 ]]
 
@@ -58,6 +59,21 @@ local LOOKS: { [string]: Look } = {
 		},
 		ColorCorrection = { TintColor = rgb(255, 242, 226), Saturation = 0.22, Contrast = 0.1, Brightness = 0.02 },
 		Bloom = { Intensity = 0.5, Threshold = 1.3 },
+	},
+	Beach = {
+		ClockTime = 12.5,
+		Brightness = 3.3,
+		OutdoorAmbient = rgb(140, 146, 156),
+		ExposureCompensation = 0,
+		Atmosphere = {
+			Density = 0.24,
+			Color = rgb(196, 232, 246),
+			Decay = rgb(90, 150, 190),
+			Haze = 0.9,
+			Glare = 0.4,
+		},
+		ColorCorrection = { TintColor = rgb(250, 255, 255), Saturation = 0.25, Contrast = 0.1, Brightness = 0.03 },
+		Bloom = { Intensity = 0.45, Threshold = 1.35 },
 	},
 	Stadium = {
 		ClockTime = 18.25,

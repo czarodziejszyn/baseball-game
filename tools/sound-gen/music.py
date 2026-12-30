@@ -335,3 +335,47 @@ def AmbientStadium(rng):
         buf[:, ch] = circ(buf[:, ch], lambda x: lowpass(x, 4500))  # distance
     return finish_ambient(buf, L, rng, 2.4, 0.5)
 
+
+
+def gull(rng):
+    """A seagull call: a few falling 'kee-ow' cries. Soft harmonics, smooth envelopes (no buzz)."""
+    out = np.zeros(n_of(2.0))
+    base = rng.uniform(1100, 1500)
+    at = 0.0
+    for _ in range(rng.integers(2, 5)):
+        d = rng.uniform(0.22, 0.38)
+        t = time(d)
+        f = base * (1.15 - 0.35 * (t / d) ** 1.5) * (1 + 0.012 * np.sin(2 * np.pi * 6 * t))
+        ph = phase_of(f, len(t))
+        cry = np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)
+        env = np.sin(np.pi * np.minimum(t / d * 1.4, 1.0)) ** 0.6 * (1 - 0.4 * t / d)
+        mix_into(out, cry * env, at)
+        at += d + rng.uniform(0.05, 0.14)
+        base *= rng.uniform(0.95, 1.02)
+    return lowpass(out, 3500)
+
+
+@track
+def AmbientBeach(rng):
+    """Sunny beach: waves rolling in and washing out (a swell every ~8 s, never quite the same), a
+    light sea breeze, and a few seagulls far off."""
+    L = 40.0
+    n = n_of(L)
+    buf = np.zeros((n, 2))
+    buf += stereo_bed(L, rng, lambda x: lowpass(x, 300), 0.5, 0.6 + 0.4 * loop_lfo(L, 2))  # breeze
+    # waves: each one a swell of low rumble, then a brighter wash that fades out
+    starts = np.arange(5) * 8.0 + rng.uniform(-1.2, 1.2, 5)
+    for i, s in enumerate(starts):
+        d = rng.uniform(6.5, 8.5)
+        t = time(d)
+        rise = rng.uniform(1.8, 2.6)
+        env = np.where(t < rise, (t / rise) ** 2, np.exp(-(t - rise) / rng.uniform(1.4, 2.2)))
+        for ch, side in enumerate((-1, 1)):
+            rumble = lowpass(noise(d, rng), 500) * env * 1.6
+            wash = bandpass(noise(d, rng), 900, 5000) * env ** 1.5 * 0.35
+            w = rumble + wash
+            lag = 0.12 * side * rng.uniform(0.3, 1.0)  # the wave breaks along the shore, left to right
+            mix_into(buf[:, ch], w, s + max(0.0, lag), 0.9 + 0.2 * rng.uniform(), wrap=True)
+    for _ in range(6):
+        mix_into(buf, pan(gull(rng), rng.uniform(-0.9, 0.9)), rng.uniform(0, L), 0.06 * rng.uniform(0.5, 1.0), wrap=True)
+    return finish_ambient(buf, L, rng, 1.4, 0.3)

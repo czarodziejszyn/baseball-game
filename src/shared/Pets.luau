@@ -69,6 +69,17 @@ local PET_LISTS = {
 		{ "Diamond Griffin", "Mythical", Color3.fromRGB(150, 230, 255) },
 		{ "Grand Slam Dragon", "Secret", Color3.fromRGB(200, 20, 40) },
 	},
+	[4] = { -- Beach
+		{ "Sand Crab", "Common", Color3.fromRGB(235, 150, 80) },
+		{ "Beach Pup", "Common", Color3.fromRGB(225, 185, 110) },
+		{ "Sea Turtle", "Uncommon", Color3.fromRGB(60, 170, 150) },
+		{ "Seagull", "Uncommon", Color3.fromRGB(235, 238, 240) },
+		{ "Surf Otter", "Rare", Color3.fromRGB(130, 90, 60) },
+		{ "Pelican", "Epic", Color3.fromRGB(245, 240, 230) },
+		{ "Golden Iguana", "Legendary", Color3.fromRGB(240, 190, 50) },
+		{ "Tide Dragon", "Mythical", Color3.fromRGB(30, 170, 200) },
+		{ "Pearl Pegasus", "Secret", Color3.fromRGB(250, 245, 255) },
+	},
 }
 
 export type PetDef = {

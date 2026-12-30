@@ -1057,4 +1057,201 @@ function Props.flag(parent: Instance, base: Vector3, height: number, color: Colo
 	})
 end
 
+----------------------------------------------------------------------
+-- Beach
+----------------------------------------------------------------------
+
+-- Palm tree: a gently curved trunk (segments), a crown of drooping fronds, coconuts.
+-- `simple` (far away / horizon): 2 trunk segments, 5 single fronds, no coconuts (7 parts instead of ~23).
+function Props.palm(parent: Instance, base: Vector3, scale: number, rng: Random, simple: boolean?)
+	local model = Instance.new("Model")
+	model.Name = "Palm"
+	local lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+	lean = if lean.Magnitude > 0.01 then lean.Unit else Vector3.new(1, 0, 0)
+	local height = rng:NextNumber(16, 22) * scale
+	local segments = if simple then 2 else 6
+	local last = base
+	for i = 1, segments do
+		local t = i / segments
+		local p = base + Vector3.new(0, height * t, 0) + lean * (t * t * 4 * scale)
+		Props.cylinder(model, last, p, (1.3 - t * 0.4) * scale, {
+			Name = "Trunk",
+			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(150, 115, 75):Lerp(Color3.fromRGB(120, 90, 60), t),
+		})
+		last = p
+	end
+	local top = last
+	local leaf = Color3.fromRGB(56, 150, 60):Lerp(Color3.fromRGB(100, 175, 60), rng:NextNumber())
+	local fronds = if simple then 5 else 7
+	for k = 0, fronds - 1 do
+		local a = k * math.pi * 2 / fronds + rng:NextNumber(-0.15, 0.15)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local mid = top + dir * 4.5 * scale + Vector3.new(0, 0.6 * scale, 0)
+		local tip = top + dir * 9 * scale - Vector3.new(0, 2.6 * scale, 0)
+		for _, seg in if simple then { { top, tip } } else { { top, mid }, { mid, tip } } do
+			local from, to = seg[1], seg[2]
+			local len = (to - from).Magnitude
+			Props.part({
+				Name = "Frond",
+				Size = Vector3.new(2.6 * scale, 0.25, len),
+				CFrame = CFrame.lookAt((from + to) / 2, to),
+				Material = Enum.Material.Grass,
+				Color = leaf,
+				Parent = model,
+			})
+		end
+	end
+	for k = 0, if simple then -1 else 2 do
+		local a = k * 2.1
+		Props.ball(model, top + Vector3.new(math.cos(a) * 0.9, -0.9, math.sin(a) * 0.9) * scale, 1.1 * scale, {
+			Name = "Coconut",
+			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(100, 70, 40),
+		})
+	end
+	model.Parent = parent
+	return model
+end
+
+-- Beach umbrella (two-colour striped canopy) with a towel under it.
+function Props.umbrella(parent: Instance, base: Vector3, colorA: Color3, colorB: Color3, towel: Color3)
+	Props.post(parent, base, 8, 0.3, { Material = Enum.Material.Metal, Color = Color3.fromRGB(230, 230, 230) })
+	for i = 0, 3 do -- a low cone out of stacked discs, alternating colours
+		Props.disc(parent, base + Vector3.new(0, 8 - i * 0.35, 0), 9 - i * 1.9, 0.35, {
+			Name = "Canopy",
+			Material = Enum.Material.Fabric,
+			Color = if i % 2 == 0 then colorA else colorB,
+		})
+	end
+	Props.part({
+		Name = "Towel",
+		Size = Vector3.new(3.2, 0.1, 6),
+		CFrame = CFrame.new(base + Vector3.new(2.2, 0.05, 0.5)) * CFrame.Angles(0, 0.3, 0),
+		Material = Enum.Material.Fabric,
+		Color = towel,
+		Parent = parent,
+	})
+end
+
+-- Lifeguard tower: stilts, a white cabin with a sloped roof, a red-cross flag.
+function Props.lifeguardTower(parent: Instance, cf: CFrame)
+	local wood = { Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(240, 240, 236) }
+	for _, x in { -3, 3 } do
+		for _, z in { -3, 3 } do
+			Props.post(parent, (cf * CFrame.new(x, 0, z)).Position, 8, 0.6, wood)
+		end
+	end
+	Props.part({
+		Name = "Cabin",
+		Size = Vector3.new(8, 5, 8),
+		CFrame = cf * CFrame.new(0, 10.5, 0),
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(250, 250, 246),
+		Parent = parent,
+	})
+	Props.part({
+		Size = Vector3.new(9, 0.6, 9),
+		CFrame = cf * CFrame.new(0, 13.3, 0) * CFrame.Angles(math.rad(8), 0, 0),
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(220, 60, 50),
+		Parent = parent,
+	})
+	Props.part({
+		Name = "Window",
+		Size = Vector3.new(6, 2, 0.2),
+		CFrame = cf * CFrame.new(0, 11, -4.05),
+		Material = Enum.Material.Glass,
+		Color = Color3.fromRGB(120, 170, 200),
+		Parent = parent,
+	})
+	local pole = (cf * CFrame.new(3.6, 13.5, 3.6)).Position
+	Props.post(parent, pole, 6, 0.2, { Material = Enum.Material.Metal, Color = Color3.fromRGB(200, 200, 205) })
+	Props.part({
+		Name = "Flag",
+		Size = Vector3.new(0.1, 2, 3),
+		CFrame = CFrame.new(pole + Vector3.new(0, 5, 1.6)),
+		Material = Enum.Material.Fabric,
+		Color = Color3.fromRGB(220, 40, 40),
+		Parent = parent,
+	})
+end
+
+-- Sailboat on the water (cf: the hull's middle at the water line, -Z = bow).
+function Props.sailboat(parent: Instance, cf: CFrame, sail: Color3)
+	Props.part({
+		Name = "Hull",
+		Size = Vector3.new(5, 2.2, 14),
+		CFrame = cf * CFrame.new(0, 0.6, 0),
+		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(250, 250, 248),
+		Parent = parent,
+	})
+	Props.wedge({
+		Size = Vector3.new(5, 2.2, 4),
+		CFrame = cf * CFrame.new(0, 0.6, -9) * CFrame.Angles(0, math.pi, 0),
+		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(250, 250, 248),
+		Parent = parent,
+	})
+	Props.post(parent, (cf * CFrame.new(0, 1.7, -1)).Position, 16, 0.35, {
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(140, 100, 60),
+	})
+	Props.wedge({
+		Name = "Sail",
+		Size = Vector3.new(0.15, 13, 8),
+		CFrame = cf * CFrame.new(0, 9.5, 3),
+		Material = Enum.Material.Fabric,
+		Color = sail,
+		Parent = parent,
+	})
+end
+
+-- Sandcastle: a square of walls with four towers and a flag.
+function Props.sandcastle(parent: Instance, base: Vector3)
+	local sand = { Material = Enum.Material.Sand, Color = Color3.fromRGB(226, 196, 140) }
+	for _, x in { -3, 3 } do
+		for _, z in { -3, 3 } do
+			Props.post(parent, base + Vector3.new(x, 0, z), 4, 2, sand)
+		end
+	end
+	for _, spec in { { 0, -3, 6, 1 }, { 0, 3, 6, 1 }, { -3, 0, 1, 6 }, { 3, 0, 1, 6 } } do
+		Props.part({
+			Size = Vector3.new(spec[3], 2.5, spec[4]),
+			CFrame = CFrame.new(base + Vector3.new(spec[1], 1.25, spec[2])),
+			Material = sand.Material,
+			Color = sand.Color,
+			Parent = parent,
+		})
+	end
+	Props.post(parent, base + Vector3.new(0, 0, 0), 6, 0.15, { Color = Color3.fromRGB(240, 240, 240) })
+	Props.part({
+		Size = Vector3.new(0.1, 1, 1.5),
+		CFrame = CFrame.new(base + Vector3.new(0, 5.5, 0.8)),
+		Color = Color3.fromRGB(230, 60, 50),
+		Parent = parent,
+	})
+end
+
+-- Tiki torch with a real flame light.
+function Props.tikiTorch(parent: Instance, base: Vector3)
+	Props.post(parent, base, 6, 0.5, { Material = Enum.Material.Wood, Color = Color3.fromRGB(110, 80, 50) })
+	local flame = Props.part({
+		Name = "Flame",
+		Size = Vector3.new(0.8, 1.2, 0.8),
+		CFrame = CFrame.new(base + Vector3.new(0, 6.6, 0)),
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 150, 40),
+		CanCollide = false,
+		Parent = parent,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 170, 80)
+	light.Range = 14
+	light.Brightness = 1.5
+	light.Shadows = false
+	light.Parent = flame
+end
+
 return Props

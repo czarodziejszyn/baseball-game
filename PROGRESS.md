@@ -26,6 +26,12 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
+| (next) | **World 4 Beach** (see Roadmap 5); map preview: per-pixel fog, water visible, `machine` close-up view |
+| `6da8ba8` | **Publish readiness**: session-locked saves, Robux cash / luck packs (`ProductService`), test mode off |
+| `1e74469` | **Retention**: pet index + bonus, daily rewards (7-day streak), 3 daily quests, rebirth, global leaderboards |
+| `e1aa33a` | **Arena polish**: per-world time of day (`WorldLook`), stadium floodlights, raised signs, outfield detail |
+| `fe2018b` | Real barriers (fences / stands) instead of invisible walls; gloves fit any hand; pets follow freely |
+| `cac76d0` | Realistic but colourful worlds: Future lighting, terrain, more detail (candy look removed in `6972d82`) |
 | `ea397f1` | **Music playlists + buzz fix**: 3 original tracks per world (~1.5 min, `songs.py`): Backyard = Lazy Afternoon / Lemonade Stand (lo-fi) / Hammock Swing (ukulele); Sandlot = Sandlot Heroes (chiptune) / Bike Ride (indie-surf) / Bubblegum Bounce (funk); Stadium = Seventh Inning (organ) / Big League (rock) / Stadium Lights (EDM). `Sounds.luau` plays each world's tracks shuffled, no repeats, 3 s gap. Removed the buzzing: Sandlot cicadas (now breeze, leaves, birds, distant bat knocks), droning crowd voices (Stadium murmur, cheer, roar) and identical claps. Ogg output made byte-deterministic |
 | `5bb54fe` | **Generated sounds**: all 43 sounds + 3 music loops + 3 ambience loops synthesized from scratch (`tools/sound-gen`, original music), files in `assets/sounds/*.ogg`; `upload.py` uploads them via Open Cloud and writes the IDs into `Sounds.luau` (or `--set-ids` from `assets/sounds/ids.txt`) |
 | `fa6af89`+ | **Sound system** (`client/Sounds.luau`): all sounds wired with placeholder IDs (silent until set) - bat crack per hit quality, PERFECT explosion per bat Fx kind, slow-mo, flame loop on blazing balls, landing / meteor, Stadium crowd, swing clicks/cancel/streak, pet crate + reveal by rarity, record / wall smash, UI clicks, buy/sell/equip/travel, errors, music + ambience per world with crossfade, Music / Sound toggles under the HUD menu |
@@ -72,6 +78,7 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
+- Upload the new Beach ambience: `python upload.py --only AmbientBeach` (then send ids.txt / a bundle).
 - User feedback 2026-12-30: Sandlot + Stadium ambience buzzed ("huge bee next to the ear") - fixed, not
   yet re-heard. Old single music loops `MusicBackyard/Sandlot/Stadium` were replaced by `...1/2/3`.
 - All 49 sounds uploaded by the user (2026-12-30, Open Cloud); IDs in `assets/sounds/ids.txt` and
@@ -162,9 +169,18 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    - Anti-cheat already in place: server-side swing maths + timing checks, action rate limit (10/s,
      burst 20), argument validation, boundary safety net, test actions refused outside test tools.
    - USER TODO: create the 7 gamepasses and 3 developer products, paste their IDs into Config.
-5. **More content** - World 4 (beach / city rooftop / Moon ideas) with its own theme, machine, bats,
-   balls, pets. New worlds: add to `Worlds.luau` with a `Theme.Style`, a theme function in `Themes.luau`,
-   a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
+5. **More content** - World 4 **Beach** DONE (2026-12-30, not yet seen in game): wall at 3M ft, unlock
+   $5B + 1.0x Stadium wall, bar speed 1.4, 5 zones. Bats Driftwood / Coral / Tsunami, balls Beach Ball /
+   Pearl / Sunstone (`Skins.luau`), 9 pets Sand Crab ... Pearl Pegasus (Secret) with `LOOKS`. Map
+   (`Themes.Beach`): sand field, terrain sea on the left (`Ground.Sea`, water up to y 0), pier, sailboats,
+   boardwalk with 5 shops, umbrellas, palms, lifeguard towers, sandcastles, dunes; bamboo fences as the
+   barriers (audit: closed). Dispenser: surf-shack air cannon on a bamboo stand. Tropical noon lighting
+   (`WorldLook`), leaderboards, music = reused Backyard/Sandlot tracks, new `AmbientBeach` (waves + gulls,
+   **PLACEHOLDER id until the user uploads it**). ~4.7k parts.
+   Next world ideas: city rooftop / Moon. New worlds: add to `Worlds.luau` with a `Theme.Style`, a theme
+   function in `Themes.luau`, a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`,
+   skins in `Skins.luau`, `PLAY_AREAS`, leaderboard `SPOTS`, a `WorldLook` preset, music/ambience in
+   `Sounds.luau`.
 
 ### Unverified in game / watch list
 - Stadium crowd (user: "sounds weird and is loud, covers the music"): the voiced murmur is gone. Ambience =

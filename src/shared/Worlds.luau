@@ -209,6 +209,74 @@ Worlds.List = {
 			},
 		},
 	},
+	{
+		Id = 4,
+		Name = "Beach",
+		BarSpeed = 1.4,
+		EndDistance = 3000000,
+		UnlockCash = 5000000000,
+		Theme = {
+			Style = "Beach",
+			Accent = Color3.fromRGB(40, 200, 220), -- turquoise machine
+			Grass = Color3.fromRGB(230, 202, 146), -- the field is sand
+			Grass2 = Color3.fromRGB(220, 192, 136),
+			Dirt = Color3.fromRGB(214, 182, 124),
+			Wall = Color3.fromRGB(40, 150, 190),
+		},
+		Zones = {
+			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
+			{ Min = 300000, Odds = { Common = 55, Uncommon = 35, Rare = 10 } },
+			{ Min = 700000, Odds = { Uncommon = 50, Rare = 35, Epic = 15 } },
+			{ Min = 1300000, Odds = { Rare = 50, Epic = 35, Legendary = 14, Mythical = 1 } },
+			{ Min = 2000000, Odds = { Epic = 50, Legendary = 40, Mythical = 9.5, Secret = 0.5 } },
+		},
+		Bats = {
+			{
+				Id = "w4_driftwood",
+				Name = "Driftwood Bat",
+				Power = 400000,
+				Price = 4000000000,
+				Color = Color3.fromRGB(190, 170, 140),
+			},
+			{
+				Id = "w4_coral",
+				Name = "Coral Bat",
+				Power = 900000,
+				Price = 20000000000,
+				Color = Color3.fromRGB(255, 120, 100),
+			},
+			{
+				Id = "w4_tsunami",
+				Name = "Tsunami Bat",
+				Power = 1600000,
+				Price = 120000000000,
+				Color = Color3.fromRGB(30, 140, 220),
+			},
+		},
+		Balls = {
+			{
+				Id = "w4_beachball",
+				Name = "Beach Ball",
+				Luck = 5.2,
+				Price = 2000000000,
+				Color = Color3.fromRGB(250, 80, 70),
+			},
+			{
+				Id = "w4_pearl",
+				Name = "Pearl Ball",
+				Luck = 6.5,
+				Price = 15000000000,
+				Color = Color3.fromRGB(245, 240, 235),
+			},
+			{
+				Id = "w4_sunstone",
+				Name = "Sunstone Ball",
+				Luck = 8,
+				Price = 80000000000,
+				Color = Color3.fromRGB(255, 180, 40),
+			},
+		},
+	},
 } :: { WorldDef }
 
 Worlds.ById = {} :: { [number]: WorldDef }
@@ -357,6 +425,7 @@ local PLAY_AREAS = {
 	Backyard = { Half = 75, Back = -60 }, -- side fences; the family house (and fences beside it) behind
 	Sandlot = { Half = 75, Back = -44 }, -- chain-link side fences; the backstop behind the plates
 	Stadium = { Half = 99, Back = -49 }, -- walls + netting in front of the side stands and behind home
+	Beach = { Half = 75, Back = -45 }, -- bamboo fences on the sides and behind the plates
 }
 
 function Worlds.GetPlayArea(world: WorldDef): (number, number, number, number)

@@ -129,6 +129,7 @@ local LIBRARY: { [string]: SoundDef } = {
 	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
 	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- breeze, trees, birds, distant bat knocks
 	AmbientStadium  = { Id = "rbxassetid://72532877346239", Volume = 0.25, Group = "Ambient", Looped = true }, -- breeze, far crowd air, a clap chant (no voices)
+	AmbientBeach    = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Ambient", Looped = true }, -- waves rolling in, seagulls
 }
 
 -- Theme.Style -> playlist / ambience. New worlds: add their tracks + ambience above and a line here.
@@ -136,8 +137,14 @@ local MUSIC = {
 	Backyard = { "MusicBackyard1", "MusicBackyard2", "MusicBackyard3" },
 	Sandlot = { "MusicSandlot1", "MusicSandlot2", "MusicSandlot3" },
 	Stadium = { "MusicStadium1", "MusicStadium2", "MusicStadium3" },
+	Beach = { "MusicBackyard2", "MusicSandlot2", "MusicBackyard3" }, -- lo-fi, surf guitar, ukulele
 }
-local AMBIENT = { Backyard = "AmbientBackyard", Sandlot = "AmbientSandlot", Stadium = "AmbientStadium" }
+local AMBIENT = {
+	Backyard = "AmbientBackyard",
+	Sandlot = "AmbientSandlot",
+	Stadium = "AmbientStadium",
+	Beach = "AmbientBeach",
+}
 
 local GROUP_VOLUME = { Sfx = 1, Ui = 0.8, Music = 0.6, Ambient = 0.8 }
 

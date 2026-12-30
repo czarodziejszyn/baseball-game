@@ -4,6 +4,8 @@
 	  Backyard - DIY tennis-ball launcher sitting on a wooden crate, with a bucket of balls
 	  Sandlot  - classic two-wheel pitching machine on a tripod, with a wire ball hopper and feed chute
 	  Stadium  - modern pro machine: pedestal, three wheel pods, LED ring, glass ball tube, speed display
+	  Beach    - surf-shack cannon: bamboo stand, painted air cannon with a woven ball basket, a little
+	             sun parasol and a cooler
 
 	The ball leaves from `mouth` (Worlds.PitchOffset from the contact point), so every design ends its barrel there.
 	Local frame used below: -Z = toward the plate, +Z = behind the machine, X = sideways, heights from the ground.
@@ -261,10 +263,99 @@ local function stadium(model: Model, f: Frame, accent: Color3)
 	Props.cylinder(model, f.at(0.6, 0.08, 3), f.at(1.5, 0.08, 10), 0.14, cable)
 end
 
+----------------------------------------------------------------------
+-- Beach: surf-shack air cannon on a bamboo stand
+----------------------------------------------------------------------
+
+local function beach(model: Model, f: Frame, accent: Color3)
+	local h = f.mouthH
+	local bamboo = { Material = Enum.Material.Wood, Color = Color3.fromRGB(200, 172, 100) }
+	local knot = { Material = Enum.Material.Wood, Color = Color3.fromRGB(150, 120, 62) }
+	local paint = { Material = Enum.Material.SmoothPlastic, Color = accent }
+	local white = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(250, 250, 245) }
+	local deck = h - 0.75 -- top of the stand
+	-- Four bamboo legs with knots, lashed together by cross poles
+	for _, x in { -0.9, 0.9 } do
+		for _, z in { 0.6, 2.4 } do
+			Props.post(model, f.at(x, 0, z), deck, 0.32, bamboo)
+			for k = 1, 2 do
+				Props.disc(model, f.at(x, deck * k / 3 + 0.06, z), 0.4, 0.12, knot)
+			end
+		end
+		Props.cylinder(model, f.at(x, deck * 0.45, 0.6), f.at(x, deck * 0.45, 2.4), 0.22, bamboo)
+	end
+	for _, z in { 0.6, 2.4 } do
+		Props.cylinder(model, f.at(-0.9, deck * 0.45, z), f.at(0.9, deck * 0.45, z), 0.22, bamboo)
+	end
+	Props.part({
+		Name = "Deck",
+		Size = Vector3.new(2.2, 0.2, 2.3),
+		CFrame = f.cf(0, deck - 0.1, 1.5),
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(186, 150, 96),
+		Parent = model,
+	})
+	-- The cannon: a painted tank with white surf stripes, a barrel to the mouth
+	Props.cylinder(model, f.at(0, h, 2.6), f.at(0, h, 0.9), 1.3, paint)
+	for _, z in { 1.3, 2.2 } do
+		Props.cylinder(model, f.at(0, h, z + 0.12), f.at(0, h, z - 0.12), 1.36, white)
+	end
+	Props.ball(model, f.at(0, h, 2.6), 1.3, paint)
+	Props.cylinder(model, f.at(0, h, 0.95), f.at(0, h, 0), 0.7, paint)
+	Props.cylinder(model, f.at(0, h, 0.08), f.at(0, h, -0.05), 0.86, white)
+	Props.part({ -- saddle that holds the tank on the deck
+		Size = Vector3.new(0.9, 0.55, 1.2),
+		CFrame = f.cf(0, deck + 0.27, 1.75),
+		Color = Color3.fromRGB(60, 62, 68),
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	-- Woven basket of balls feeding the tank
+	Props.cylinder(model, f.at(0, h + 0.6, 2.1), f.at(0, h + 1.1, 2.1), 0.4, knot)
+	Props.post(
+		model,
+		f.at(0, h + 1.05, 2.1),
+		0.8,
+		1.6,
+		{ Material = Enum.Material.Fabric, Color = Color3.fromRGB(214, 180, 112) }
+	)
+	Props.disc(model, f.at(0, h + 1.9, 2.1), 1.75, 0.12, knot)
+	balls(model, {
+		f.at(-0.3, h + 1.95, 1.95),
+		f.at(0.3, h + 1.95, 2.25),
+		f.at(0.05, h + 2.0, 1.75),
+		f.at(-0.15, h + 2.25, 2.2),
+	}, Color3.fromRGB(248, 246, 238))
+	-- A small sun parasol off to the side (clear of the ball's path)
+	local pole = f.at(1.9, 0, 2.6)
+	Props.post(model, pole, h + 2.6, 0.16, white)
+	for i = 0, 2 do
+		Props.disc(model, pole + Vector3.new(0, h + 2.6 - i * 0.22, 0), 3.6 - i * 1.1, 0.22, {
+			Material = Enum.Material.Fabric,
+			Color = if i % 2 == 0 then accent else Color3.fromRGB(250, 250, 245),
+			CastShadow = false,
+		})
+	end
+	-- Cooler on the sand with a white lid
+	Props.part({
+		Size = Vector3.new(1.1, 0.75, 0.8),
+		CFrame = f.cf(-1.9, 0.375, 1.8),
+		Color = Color3.fromRGB(230, 70, 60),
+		Parent = model,
+	})
+	Props.part({
+		Size = Vector3.new(1.16, 0.16, 0.86),
+		CFrame = f.cf(-1.9, 0.83, 1.8),
+		Color = Color3.fromRGB(250, 250, 245),
+		Parent = model,
+	})
+end
+
 local BUILDERS: { [string]: (Model, Frame, Color3) -> () } = {
 	Backyard = backyard,
 	Sandlot = sandlot,
 	Stadium = stadium,
+	Beach = beach,
 }
 
 -- Builds the dispenser for a world style. The ball comes out of `mouth`, aimed at `target`.

@@ -1327,4 +1327,147 @@ function Themes.Stadium(ctx: Context)
 	skyline(ctx)
 end
 
+----------------------------------------------------------------------
+-- Beach
+----------------------------------------------------------------------
+
+function Themes.Beach(ctx: Context)
+	local rng = ctx.rng
+	local half = ctx.half
+	local theme = ctx.world.Theme
+	local bamboo = rgb(196, 168, 104)
+
+	-- Sand everywhere; the sea along the left side
+	ctx.battingArea.Material = Enum.Material.Sand
+	outerGround(ctx, Enum.Material.Sand)
+	mowStripes(ctx, 15, 20, ctx.wallZ, 0.05)
+	local o = ctx.origin
+	local shore = -175 -- where the water starts (relative x)
+	Ground.Sea(o.X - half - OUTER_WIDTH - 5, o.X + shore, o.Z - 220, o.Z + ctx.mapLength + 240, 10)
+
+	-- Barriers: tall bamboo fences on both sides and behind the plates
+	for _, side in { -1, 1 } do
+		Props.woodFence(ctx.model, ctx.origin, side * half, -45.5, ctx.mapLength, 10, bamboo)
+	end
+	Props.woodFenceX(ctx.model, ctx.origin, -45.5, -half, half, 10, bamboo)
+	for _, x in Props.steps(-half + 6, half - 6, 12, 999, 12) do
+		Props.tikiTorch(ctx.model, at(ctx, x, 0, -43))
+	end
+
+	-- Boardwalk with beach shops behind the fence, and the world sign
+	Props.strip(ctx.model, ctx.origin, 0, 0.3, -62, -48, (half + 60) * 2, 0.6, {
+		Name = "Boardwalk",
+		Material = Enum.Material.WoodPlanks,
+		Color = rgb(170, 130, 90),
+	})
+	local shops = {
+		{ "SURF SHOP", rgb(40, 150, 200) },
+		{ "ICE CREAM", rgb(250, 150, 170) },
+		{ "SHAVE ICE", rgb(120, 200, 120) },
+		{ "TACOS", rgb(250, 190, 60) },
+		{ "SUNSCREEN", rgb(240, 120, 60) },
+	}
+	for i, spec in shops do
+		local x = -96 + (i - 1) * 48
+		local shopCf = facing(ctx, x, -74, x, 0)
+		Props.house(ctx.model, shopCf, 18, 14, spec[2], rgb(240, 240, 236), rng, 1, true)
+		local board = ctx.sign(
+			ctx.model,
+			shopCf * CFrame.new(0, 11.5, -7.3) * CFrame.Angles(0, math.pi, 0),
+			Vector3.new(14, 3, 0.4),
+			rgb(250, 250, 248),
+			spec[1],
+			spec[2]
+		)
+		board.Material = Enum.Material.SmoothPlastic
+	end
+	worldSign(ctx, at(ctx, 0, 24, -88), Vector3.new(40, 7, 0.6), theme.Wall)
+
+	-- The beach between the fences and the sea: palms, umbrellas, towels, lifeguard towers
+	local umbrellaColors = {
+		{ rgb(230, 60, 60), rgb(250, 250, 250) },
+		{ rgb(40, 130, 220), rgb(250, 250, 250) },
+		{ rgb(250, 190, 40), rgb(40, 160, 200) },
+		{ rgb(60, 170, 90), rgb(250, 230, 120) },
+	}
+	local towels = { rgb(240, 80, 80), rgb(60, 150, 230), rgb(250, 200, 60), rgb(120, 200, 120), rgb(170, 110, 220) }
+	for _, side in { -1, 1 } do
+		local far = if side == -1 then -shore - 12 else half + 200
+		for _, z in Props.steps(-30, math.min(ctx.mapLength, 2600), 34, 900, 140) do
+			if rng:NextNumber() < 0.8 then
+				local x = side * rng:NextNumber(half + 12, far)
+				local colors = umbrellaColors[rng:NextInteger(1, #umbrellaColors)]
+				Props.umbrella(
+					ctx.model,
+					at(ctx, x, 0, z + rng:NextNumber(-10, 10)),
+					colors[1],
+					colors[2],
+					towels[rng:NextInteger(1, #towels)]
+				)
+			end
+			if rng:NextNumber() < 0.7 then
+				Props.palm(
+					ctx.model,
+					at(ctx, side * rng:NextNumber(half + 8, far), 0, z + rng:NextNumber(-14, 14)),
+					rng:NextNumber(0.9, 1.25),
+					rng,
+					z > 500 -- simpler further out
+				)
+			end
+		end
+		for _, z in Props.steps(60, math.min(ctx.mapLength, 3000), 420, 9999, 420) do
+			Props.lifeguardTower(ctx.model, facing(ctx, side * (half + 40), z, if side == -1 then shore else 0, z))
+		end
+	end
+	Props.sandcastle(ctx.model, at(ctx, 110, 0, 40))
+	Props.sandcastle(ctx.model, at(ctx, -120, 0, 210))
+	for i = 0, 5 do -- surfboards stuck in the sand
+		local p = at(ctx, 96 + i * 3.2, 3.5, -20)
+		Props.part({
+			Name = "Surfboard",
+			Size = Vector3.new(1.8, 7, 0.35),
+			CFrame = CFrame.new(p) * CFrame.Angles(0.08, 0, rng:NextNumber(-0.1, 0.1)),
+			Color = umbrellaColors[i % #umbrellaColors + 1][1],
+			Parent = ctx.model,
+		})
+	end
+
+	-- A pier into the sea, and sailboats
+	local pierZ = 180
+	Props.strip(ctx.model, ctx.origin, shore - 60, 2.2, pierZ - 5, pierZ + 5, 130, 0.6, {
+		Name = "Pier",
+		Material = Enum.Material.WoodPlanks,
+		Color = rgb(150, 115, 80),
+	})
+	for x = shore + 2, shore - 124, -12 do
+		for _, dz in { -4.5, 4.5 } do
+			Props.post(
+				ctx.model,
+				at(ctx, x, -8, pierZ + dz),
+				10.5,
+				0.9,
+				{ Material = Enum.Material.Wood, Color = rgb(110, 85, 60) }
+			)
+		end
+	end
+	local sails = { rgb(250, 250, 250), rgb(230, 70, 60), rgb(250, 200, 50), rgb(60, 140, 220) }
+	for i = 1, 7 do
+		local x = rng:NextNumber(shore - 230, shore - 40)
+		local z = rng:NextNumber(250, math.min(ctx.mapLength, 2600))
+		Props.sailboat(ctx.model, facing(ctx, x, z, x + rng:NextNumber(-30, 30), z + 40), sails[i % #sails + 1])
+	end
+
+	-- Dunes with palms on the right-hand horizon (the sea is on the left)
+	horizon(ctx, Enum.Material.Sand, function(base, scale)
+		if rng:NextNumber() < 0.55 then
+			Props.palm(ctx.model, base, scale * 0.9, rng, true) -- far away: simple palms
+		end
+	end, function(x, _z)
+		return x < 0
+	end)
+
+	ctx.endWall.Material = Enum.Material.WoodPlanks
+	ctx.mapEnd.Material = Enum.Material.WoodPlanks
+end
+
 return Themes

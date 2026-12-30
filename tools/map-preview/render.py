@@ -209,8 +209,9 @@ def draw_tri(tri, cam, img, depth, colour_in, alpha, fog_col, haze):
     win = inside & (zpix < sub)
     if not win.any():
         return
-    fog = 1 - math.exp(-max(0.0, float(np.mean(zs)) - 60) * haze)
-    colour = np.clip(colour_in, 0, 255) * (1 - fog) + fog_col * fog
+    # per-pixel fog (big parts like the field span hundreds of studs)
+    fog = (1 - np.exp(-np.maximum(0.0, zpix[win] - 60) * haze))[:, None]
+    colour = np.clip(colour_in, 0, 255)[None, :] * (1 - fog) + np.asarray(fog_col)[None, :] * fog
     region = img[y0:y1 + 1, x0:x1 + 1]
     if alpha >= 0.99:
         region[win] = colour
@@ -226,6 +227,7 @@ def views(world_name, origin_x, length):
         "far": (o + [0, 25, length * 0.55], o + [0, 30, length + 100], 65),
         "overview": (o + [-260, 190, -170], o + [0, 0, 260], 55),
         "side": (o + [230, 45, 60], o + [0, 5, 130], 60),
+        "machine": (o + [12, 6, -4], o + [0, 3, 16], 50),  # close-up of the middle plates' dispensers
     }
 
 

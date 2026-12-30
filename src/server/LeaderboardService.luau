@@ -71,6 +71,7 @@ local SPOTS = {
 	Backyard = { Vector3.new(-58, 0, -55), Vector3.new(58, 0, -55) },
 	Sandlot = { Vector3.new(-60, 0, -40), Vector3.new(60, 0, -40) },
 	Stadium = { Vector3.new(-84, 0, -45), Vector3.new(84, 0, -45) },
+	Beach = { Vector3.new(-60, 0, -38), Vector3.new(60, 0, -38) },
 }
 
 local function label(parent: Instance, props)
