@@ -507,11 +507,13 @@ local function onBallHit(hitter: Player, info)
 				Volume = if meteor and not perfect then 0.6 else 1, -- Fx.Always balls: smaller meteor
 			})
 			local celebrate = isMine and info.NewRecord == true
-			if inStadium then
+			-- The crowd only reacts to hits worth shouting about (not every GOOD / Auto Swing hit).
+			-- PERFECT hits already got their roar at contact.
+			if inStadium and not perfect then
 				if celebrate or passedWall then
 					Sounds.Play("CrowdRoar")
-				elseif info.Label ~= "WEAK" and not perfect then
-					Sounds.Play("CrowdCheer") -- (PERFECT already got its roar at contact)
+				elseif info.Label == "GREAT" then
+					Sounds.Play("CrowdCheer")
 				end
 			end
 			if celebrate then

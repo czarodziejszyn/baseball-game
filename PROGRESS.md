@@ -89,6 +89,11 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
 
 ### Unverified in game / watch list
+- Stadium crowd (user: "sounds weird and is loud, covers the music"): the voiced murmur is gone. Ambience =
+  breeze + faint crowd air + scattered claps + a distant clap chant once per loop, Volume 0.25. Crowd only
+  reacts to GREAT (cheer) and PERFECT / record / over the wall (roar), quieter (0.4 / 0.6). The synthetic
+  voices are the weakest generated sounds: avoid constant voice layers; prefer claps for crowd texture.
+  AmbientStadium needs re-uploading (new file) - user pulls first, then `upload.py --only AmbientStadium`.
 - Sounds play in game once the place is **published** by the same owner as the audio (unpublished
   Baseplate = silent). User reported sounds a bit late in Studio: fixed by preloading all sounds at start,
   pooling 2D one-shots (no new Sound per play) and playing UI clicks on press. Not yet re-checked by the user.
