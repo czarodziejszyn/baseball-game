@@ -85,7 +85,9 @@ function RecordBanner.Show(distance: number, previousBest: number, wallSmashedFo
 
 	local root = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.27),
+		-- below the cash display and the hit-result popup that shows at the same moment
+		-- (top bar 58 + HUD top 136 + result 130, in design units x screen scale; half the banner)
+		Position = UDim2.new(0.5, 0, 0, 58 + (136 + 130 + 60) * UI.GetScale()),
 		Size = UDim2.fromOffset(560, 120),
 		BackgroundTransparency = 1,
 		Parent = getGui(),
@@ -122,7 +124,8 @@ function RecordBanner.Show(distance: number, previousBest: number, wallSmashedFo
 	}, { UI.textStroke(2.5) })
 
 	-- Pop in: overshoot, settle, little wobble
-	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+	TweenService
+		:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = UI.GetScale() })
 		:Play()
 	confetti(root, if wallSmashedFor then 70 else 40)
 	task.delay(0.35, function()

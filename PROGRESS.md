@@ -15,6 +15,10 @@ Read this together with `README.md` (setup, core loop, where things are).
     dir and pass `--config`; the repo's own `selene.toml` (`std = "roblox"`) must stay as it is
   - **Pet preview harness** in `tools/pet-preview/` (Lune + Python): runs the real `PetModels.luau`
     and renders pets to PNG. See `tools/pet-preview/README.md`.
+  - **UI preview harness** in `tools/ui-preview/` (Lune + Python): runs the real client UI and renders
+    every screen at desktop + phone size (`./render_all.sh`). Lune is at `~/.cargo/bin/lune`.
+  - UI rule learned: `UI.button` already has a UIScale (press animation) - never `UI.scaled` a button
+    directly (Roblox uses one UIScale per object); scale a frame around it. TextScaled text wraps.
 
 ## Done (newest first)
 
@@ -49,6 +53,7 @@ scenery, and the pets ("approved for now", 2026-12-30).
 | Swing server logic (pending swings, expiry, cancel, auto swing) | `src/server/SwingService.luau` |
 | Maps | `src/server/MapBuilder/` - `init.luau` (field, zones, plates, walls, lighting), `Themes.luau` (scenery per `Theme.Style`), `Dispensers.luau` (ball machines), `Props.luau` (trees, houses, fences, cars, bleachers...) |
 | Pet models | `src/shared/PetModels.luau` - `SPECIES` presets, `LOOKS` per pet id, body plans (`quadruped`, `rabbit`, `rodent`, `bird`, `crab`, `turtle`, `lizard`), markings (`surfaceHit`, `skinPatch`, `bodyStripe`), rarity effects |
+| UI kit, HUD, panels | `src/client/UI.luau` (palette, `UI.button`, `UI.card`, `UI.chip`, screen scale), `Hud.luau` (menu tiles = `Hud.Menu`), `Panels.luau` (window + 5 panels). Preview: `tools/ui-preview` |
 | Pets in the world | `src/client/PetFollower.luau` (follow/batting slots, hop/fly/wag, cheer, distance culling) |
 | Pet reveal / inventory | `src/client/PetReveal.luau`, `src/client/Panels.luau` (Pets panel) |
 | Sounds | `src/client/Sounds.luau` - `LIBRARY` (every sound: Id, Volume, Group, Vary, Looped, Gap), `MUSIC`/`AMBIENT` per `Theme.Style`, SoundGroups Sfx/Ui/Music/Ambient. Hooks: `BallRenderer` (hit), `SwingController`, `PetReveal`, `RecordBanner`, `UI.button` (click), `ClientState.Action` (`ACTION_SOUNDS`), `Notifications` (error) |
@@ -80,8 +85,15 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ### Roadmap (agreed order: pets -> sound -> the rest)
 1. ~~Sound~~ - wired and generated (see above); only uploading, listening and volume tuning are left.
    Possible follow-ups: save the Music / Sound toggles (now per session only), pet sounds.
-2. **UI polish** - consistent styled panels (HUD, Shop, Pets, Store), rarity-colored cards, open/close
-   animations, check on phone screens.
+2. **UI polish** - IN PROGRESS (user chose the "bright cartoon" style). Done, not yet seen in Studio:
+   `UI.luau` kit (chunky shaded buttons with press/hover feel, cream panels, white cards, chips, palette
+   `UI.Colors`, screen scale `UI.scaled` / `UI.GetScale`), new HUD (cash pill, chips, icon menu tiles,
+   big SWING), all 5 panels (coloured headers matching the tiles, rarity-coloured pet cards, pop-open /
+   shrink-close), swing UI + notifications + record banner + pet reveal scaled. Phones: 2-column menu
+   under the top bar, compact 620x400 panel scaled up for finger-sized buttons, nothing on the
+   thumbstick / jump button. Checked with `tools/ui-preview` (renders the real UI code to PNG).
+   Possible next: save the sound toggles, 5 pet cards per row on phones, animated shine on
+   Legendary+ cards, restyle the swing bar / pet reveal / result popup in the cartoon look.
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
    rebirth (permanent multiplier), global leaderboards on boards in each world.
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,

@@ -76,7 +76,7 @@ local function play(item, fast: boolean)
 		BackgroundTransparency = 1,
 		Parent = getGui(),
 	})
-	local rootScale = UI.new("UIScale", { Scale = 1, Parent = root })
+	local rootScale = UI.new("UIScale", { Scale = UI.GetScale(), Parent = root }) -- screen scale
 
 	-- Light rays behind everything (hidden until the crate opens)
 	local rays = UI.new(

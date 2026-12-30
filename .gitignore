@@ -11,3 +11,6 @@ tools/pet-preview/PetModels.luau
 tools/pet-preview/*.jsonl
 tools/pet-preview/*.png
 __pycache__/
+
+# UI preview outputs
+tools/ui-preview/out/

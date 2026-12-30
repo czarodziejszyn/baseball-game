@@ -1,5 +1,8 @@
 --[[
-	Hud: cash counter, menu buttons (+ music / sound toggles), SWING button and Auto Swing toggle.
+	Hud: cash display, menu tiles (+ music / sound toggles), SWING button and Auto Swing toggle.
+	Everything is designed at scale 1 and follows the screen scale (UI.scaled). On touch screens the
+	menu becomes a 2-column grid under the Roblox top bar (clear of the thumbstick) and the sound
+	toggles move to the top-right.
 ]]
 
 local Players = game:GetService("Players")
@@ -19,7 +22,49 @@ local Sounds = require(script.Parent.Sounds)
 local Hud = {}
 
 local player = Players.LocalPlayer
-local T = UI.Theme
+local C = UI.Colors
+
+-- Menu tiles: panel name, icon, colour (the panel header uses the same colour)
+Hud.Menu = {
+	{ Name = "Shop", Icon = "🛒", Color = C.Green },
+	{ Name = "Pets", Icon = "🐾", Color = C.Blue },
+	{ Name = "Worlds", Icon = "🌍", Color = C.Purple },
+	{ Name = "Zones", Icon = "🎯", Color = C.Teal },
+	{ Name = "Store", Icon = "⭐", Color = C.Gold },
+}
+
+local TILE = 80
+
+local function menuTile(parent: Instance, entry, order: number)
+	local tile = UI.button({
+		Name = entry.Name,
+		Size = UDim2.fromOffset(TILE, TILE),
+		Text = "",
+		BackgroundColor3 = entry.Color,
+		LayoutOrder = order,
+		Parent = parent,
+	}, function()
+		Panels.Toggle(entry.Name)
+	end, { Radius = 16 })
+	UI.label({
+		Name = "Icon",
+		Position = UDim2.new(0, 0, 0, 6),
+		Size = UDim2.new(1, 0, 0.52, 0),
+		Text = entry.Icon,
+		ZIndex = 2,
+		Parent = tile,
+	})
+	UI.label({
+		Name = "Caption",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.new(1, -8, 0.3, 0),
+		Text = entry.Name,
+		ZIndex = 2,
+		Parent = tile,
+	}, { UI.textStroke(2), UI.maxText(20) })
+	return tile
+end
 
 function Hud.Start()
 	local gui = UI.new("ScreenGui", {
@@ -29,33 +74,72 @@ function Hud.Start()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
+	local touch = UI.IsTouch()
 
-	-- Top: cash + income + world
+	------------------------------------------------------------------
+	-- Top: cash pill, income + world chips
+	------------------------------------------------------------------
 	local top = UI.new("Frame", {
+		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(300, 86),
+		Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.fromOffset(330, 124),
 		BackgroundTransparency = 1,
 		Parent = gui,
-	}, { UI.list(Enum.FillDirection.Vertical, 0, Enum.HorizontalAlignment.Center) })
+	})
+	UI.scaled(top)
+	local cashPill = UI.new("Frame", {
+		Name = "Cash",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(250, 54),
+		BackgroundColor3 = C.White,
+		Parent = top,
+	}, { UI.round(), UI.border(C.Ink, 3), UI.shade(0.1) })
+	UI.label({
+		Name = "Icon",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(38, 38),
+		Text = "💰",
+		Parent = cashPill,
+	})
 	local cashLabel = UI.label({
-		Size = UDim2.new(1, 0, 0, 42),
+		Name = "Amount",
+		Position = UDim2.new(0, 50, 0, 4),
+		Size = UDim2.new(1, -62, 1, -8),
 		Text = "$0",
-		TextColor3 = Color3.fromRGB(120, 240, 120),
+		TextColor3 = C.Money,
+		Parent = cashPill,
+	}, { UI.textStroke(3), UI.maxText(40) })
+
+	local chips = UI.new("Frame", {
+		Name = "Chips",
+		Position = UDim2.fromOffset(0, 62),
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+		Parent = top,
+	}, { UI.list(Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center) })
+	local incomeChip = UI.chip({
+		Name = "Income",
+		Size = UDim2.fromOffset(120, 28),
+		Text = "+$0/s",
+		BackgroundColor3 = C.GreenDark,
 		LayoutOrder = 1,
-		Parent = top,
-	}, { UI.textStroke(3) })
-	local incomeLabel = UI.label(
-		{ Size = UDim2.new(1, 0, 0, 22), Text = "", LayoutOrder = 2, Parent = top },
-		{ UI.textStroke(2) }
-	)
-	local worldLabel = UI.label({
-		Size = UDim2.new(1, 0, 0, 20),
+		Parent = chips,
+	})
+	UI.maxText(18).Parent = incomeChip
+	UI.border(C.Ink, 2).Parent = incomeChip
+	local worldChip = UI.chip({
+		Name = "World",
+		Size = UDim2.fromOffset(190, 28),
 		Text = "",
-		TextColor3 = T.Accent,
-		LayoutOrder = 3,
-		Parent = top,
-	}, { UI.textStroke(2) })
+		BackgroundColor3 = C.Purple,
+		LayoutOrder = 2,
+		Parent = chips,
+	})
+	UI.maxText(18).Parent = worldChip
+	UI.border(C.Ink, 2).Parent = worldChip
 
 	local function updateCash()
 		cashLabel.Text = Format.Cash(ClientState.GetCash())
@@ -63,49 +147,63 @@ function Hud.Start()
 	player:GetAttributeChangedSignal("Cash"):Connect(updateCash)
 	updateCash()
 
-	-- Left: menu buttons
-	local menu = UI.new("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(110, 340),
-		BackgroundTransparency = 1,
-		Parent = gui,
-	}, { UI.list(Enum.FillDirection.Vertical, 8) })
-	local MENU = {
-		{ "Shop", T.Green },
-		{ "Pets", T.Blue },
-		{ "Worlds", Color3.fromRGB(150, 90, 230) },
-		{ "Zones", Color3.fromRGB(60, 170, 170) },
-		{ "Store", T.Accent },
-	}
-	for i, entry in MENU do
-		UI.button({
-			Size = UDim2.fromOffset(110, 48),
-			Text = entry[1],
-			BackgroundColor3 = entry[2],
-			LayoutOrder = i,
-			Parent = menu,
-		}, function()
-			Panels.Toggle(entry[1])
-		end)
+	------------------------------------------------------------------
+	-- Left: menu tiles
+	------------------------------------------------------------------
+	local menu
+	if touch then
+		menu = UI.new("Frame", {
+			Name = "Menu",
+			Position = UDim2.fromOffset(10, 6),
+			Size = UDim2.fromOffset(TILE * 2 + 8, TILE * 3 + 16),
+			BackgroundTransparency = 1,
+			Parent = gui,
+		}, {
+			UI.new("UIGridLayout", {
+				CellSize = UDim2.fromOffset(TILE, TILE),
+				CellPadding = UDim2.fromOffset(8, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+	else
+		menu = UI.new("Frame", {
+			Name = "Menu",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(TILE, #Hud.Menu * (TILE + 10) + 44),
+			BackgroundTransparency = 1,
+			Parent = gui,
+		}, { UI.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center) })
+	end
+	UI.scaled(menu)
+	for i, entry in Hud.Menu do
+		menuTile(menu, entry, i)
 	end
 
-	-- Music / sound on-off, under the menu. (Only for this session for now, not saved.)
+	-- Music / sound on-off (only for this session for now, not saved)
 	local toggles = UI.new("Frame", {
-		Size = UDim2.fromOffset(110, 40),
+		Name = "SoundToggles",
+		Size = UDim2.fromOffset(TILE, 40),
 		BackgroundTransparency = 1,
-		LayoutOrder = #MENU + 1,
+		LayoutOrder = #Hud.Menu + 1,
 		Parent = menu,
-	}, { UI.list(Enum.FillDirection.Horizontal, 8) })
+	}, { UI.list(Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Center) })
+	if touch then
+		toggles.AnchorPoint = Vector2.new(1, 0)
+		toggles.Position = UDim2.new(1, -10, 0, 6)
+		toggles.Size = UDim2.fromOffset(134, 64)
+		toggles.Parent = gui
+		UI.scaled(toggles)
+	end
 	local function soundToggle(icon: string, groups: { string }, order: number)
 		local button
 		local function paint()
 			local on = Sounds.IsGroupEnabled(groups[1])
-			button.Text = if on then icon else icon .. "✕"
-			button.BackgroundColor3 = if on then T.Panel2 else T.Grey
+			button.Text = if on then icon else "🔇"
+			button.BackgroundColor3 = if on then C.Blue else C.Grey
 		end
 		button = UI.button({
-			Size = UDim2.fromOffset(51, 40),
+			Size = UDim2.fromOffset(if touch then 64 else 37, if touch then 64 else 37),
 			LayoutOrder = order,
 			Parent = toggles,
 		}, function()
@@ -114,40 +212,70 @@ function Hud.Start()
 				Sounds.SetGroupEnabled(group, on)
 			end
 			paint()
-		end)
+		end, { Radius = 10, Stroke = 2.5 })
 		paint()
 	end
 	soundToggle("🎵", { "Music" }, 1)
 	soundToggle("🔊", { "Sfx", "Ui", "Ambient" }, 2)
 
+	------------------------------------------------------------------
 	-- Bottom: SWING + Auto toggle
-	local swingButton = UI.button({
+	------------------------------------------------------------------
+	local bottom = UI.new("Frame", {
+		Name = "Bottom",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -30),
-		Size = UDim2.fromOffset(220, 70),
-		Text = "SWING! (E)",
-		BackgroundColor3 = T.Accent,
+		Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.fromOffset(420, 84),
+		BackgroundTransparency = 1,
 		Parent = gui,
+	}, { UI.list(Enum.FillDirection.Horizontal, 12, Enum.HorizontalAlignment.Center) })
+	UI.scaled(bottom)
+	bottom:FindFirstChildOfClass("UIListLayout").VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local readyText = "SWING!"
+	local swingButton = UI.button({
+		Name = "Swing",
+		Size = UDim2.fromOffset(250, 80),
+		Text = readyText,
+		BackgroundColor3 = C.Gold,
+		LayoutOrder = 1,
+		Parent = bottom,
 	}, function()
 		SwingController.StartSwing()
-	end)
+	end, { MaxText = 44, Radius = 18, Stroke = 4 })
+	if not touch then
+		-- keyboard hint: a little key cap in the corner
+		local key = UI.label({
+			Name = "KeyHint",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 7),
+			Size = UDim2.fromOffset(26, 26),
+			Text = "E",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = C.White,
+			TextColor3 = C.Ink,
+			ZIndex = 3,
+			Parent = swingButton,
+		}, { UI.corner(7), UI.border(C.Ink, 2), UI.padding(3) })
+		key.Visible = true
+	end
 	-- Greyed out while a swing is in progress or the previous ball is still flying
 	local wasReady = true
 	RunService.Heartbeat:Connect(function()
 		local ready = SwingController.IsReady()
 		if ready ~= wasReady then
 			wasReady = ready
-			swingButton.BackgroundColor3 = if ready then T.Accent else T.Grey
-			swingButton.Text = if ready then "SWING! (E)" else "..."
+			swingButton.BackgroundColor3 = if ready then C.Gold else C.Grey
+			swingButton.Text = if ready then readyText else "..."
 		end
 	end)
 	local autoButton = UI.button({
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0.5, 122, 1, -40),
-		Size = UDim2.fromOffset(120, 50),
+		Name = "Auto",
+		Size = UDim2.fromOffset(140, 60),
 		Text = "AUTO: OFF",
-		BackgroundColor3 = T.Panel2,
-		Parent = gui,
+		BackgroundColor3 = C.Grey,
+		LayoutOrder = 2,
+		Parent = bottom,
 	}, function()
 		local s = ClientState.Data
 		if not s then
@@ -159,37 +287,38 @@ function Hud.Start()
 			return
 		end
 		ClientState.Action("SetAutoSwing", not s.AutoSwing)
-	end)
+	end, { MaxText = 24, Radius = 14 })
 
-	local testBadge = UI.label({
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -10, 1, -10),
-		Size = UDim2.fromOffset(190, 26),
+	local testBadge = UI.chip({
+		Name = "TestMode",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 98),
+		Size = UDim2.fromOffset(210, 22),
 		Text = "TEST MODE: everything free",
-		TextColor3 = Color3.fromRGB(255, 120, 120),
+		BackgroundColor3 = C.Red,
 		Visible = false,
-		Parent = gui,
-	}, { UI.textStroke(2) })
+		Parent = top,
+	})
 
 	ClientState.OnChanged(function(s)
 		testBadge.Visible = s.TestMode == true
 		updateCash()
-		incomeLabel.Text = "+" .. Format.Cash(s.Income) .. "/s"
+		incomeChip.Text = "+" .. Format.Cash(s.Income) .. "/s"
 		local world = Worlds.ById[s.CurrentWorld]
-		worldLabel.Text = ("World %d: %s"):format(world.Id, world.Name)
+		worldChip.Text = ("🌍 World %d: %s"):format(world.Id, world.Name)
 		if not s.Passes.AutoSwing then
 			autoButton.Text = "AUTO 🔒"
-			autoButton.BackgroundColor3 = T.Panel2
+			autoButton.BackgroundColor3 = C.Grey
 		elseif s.AutoSwing then
 			autoButton.Text = "AUTO: ON"
-			autoButton.BackgroundColor3 = T.Green
+			autoButton.BackgroundColor3 = C.Green
 		else
 			autoButton.Text = "AUTO: OFF"
-			autoButton.BackgroundColor3 = T.Panel2
+			autoButton.BackgroundColor3 = C.Grey
 		end
 	end)
 
-	Panels.Start(gui)
+	Panels.Start(gui, Hud.Menu)
 
 	-- Pressing SWING (or E) with a menu open closes the menu and swings.
 	SwingController.SetBeforeSwing(function()

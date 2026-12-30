@@ -137,25 +137,36 @@ local function buildGui()
 	})
 
 	-- Cancel button (above the click catcher, so clicking it doesn't count as a swing click)
-	cancelButton = UI.button({
-		Name = "CancelSwing",
+	-- (in a scaled holder: the button's own UIScale is its press animation)
+	local cancelHolder = UI.new("Frame", {
+		Name = "CancelHolder",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -92),
-		Size = UDim2.fromOffset(150, 38),
-		Text = "Cancel (Q)",
-		BackgroundColor3 = UI.Theme.Red,
+		Size = UDim2.fromOffset(150, 44),
+		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 11,
 		Parent = gui,
+	})
+	UI.scaled(cancelHolder)
+	cancelButton = UI.button({
+		Name = "CancelSwing",
+		Size = UDim2.fromScale(1, 1),
+		Text = if UI.IsTouch() then "Cancel" else "Cancel (Q)",
+		BackgroundColor3 = UI.Colors.Red,
+		Visible = false,
+		ZIndex = 11,
+		Parent = cancelHolder,
 	}, function()
 		SwingController.CancelSwing()
+	end, { MaxText = 24 })
+	cancelButton:GetPropertyChangedSignal("Visible"):Connect(function()
+		cancelHolder.Visible = cancelButton.Visible
 	end)
 
 	-- Bottom center of the screen (the batting camera keeps the batter on the left, clear of it)
 	container = UI.new("Frame", {
 		Name = "SwingUI",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -140),
 		Size = UDim2.new(0, BALL_SIZE + 90, 0, BALL_SIZE + 50),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -252,7 +263,6 @@ local function buildGui()
 	-- Result popup (top center)
 	resultFrame = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 110),
 		Size = UDim2.new(0, 460, 0, 130),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -276,12 +286,24 @@ local function buildGui()
 	-- Auto swing feed (small line above the swing button)
 	autoLabel = UI.label({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -112),
 		Size = UDim2.new(0, 420, 0, 22),
 		Text = "",
 		RichText = true,
 		Parent = gui,
 	}, { UI.textStroke(1.5) })
+
+	-- Screen scale. Offsets are in design units above the screen bottom, stacked over the HUD's
+	-- SWING row (which takes the bottom 98): Cancel, then the power bar + target above it.
+	-- The result popup sits just below the cash display at the top.
+	for _, frame in { container, resultFrame, autoLabel } do
+		UI.scaled(frame)
+	end
+	UI.OnScale(function(scale)
+		cancelHolder.Position = UDim2.new(0.5, 0, 1, -106 * scale)
+		autoLabel.Position = UDim2.new(0.5, 0, 1, -106 * scale)
+		container.Position = UDim2.new(0.5, 0, 1, -160 * scale)
+		resultFrame.Position = UDim2.new(0.5, 0, 0, 58 + 128 * scale) -- this gui ignores the top bar inset
+	end)
 end
 
 local function petLine(petResult): string
