@@ -16,13 +16,14 @@ fix() {
       -e 's#local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")#local Shared = nil#' \
       -e 's#require(Shared\.\([A-Za-z]*\))#require("./\1")#g' \
       -e 's#require(script\.Parent\.\([A-Za-z]*\))#require("./\1")#g' \
-      -e 's#require(script\.\([A-Za-z]*\))#require("./\1")#g' "$1"
+      -e 's#require(script\.\([A-Za-z]*\))#require("./\1")#g' \
+      -e 's#workspace\.Terrain#RT.terrain#g' "$1"
 }
 for f in Worlds Pets Format Config; do
   { printf '%s' "$HDR"; fix ../../src/shared/$f.luau; } > build/$f.luau
 done
 { printf '%s' "$HDR"; fix ../../src/server/MapBuilder/init.luau; } > build/MapBuilder.luau
-for f in Props Themes Dispensers; do
+for f in Props Themes Dispensers Ground; do
   { printf '%s' "$HDR"; fix ../../src/server/MapBuilder/$f.luau; } > build/$f.luau
 done
 cp rt.luau dump.luau build/

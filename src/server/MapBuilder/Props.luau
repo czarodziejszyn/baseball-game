@@ -270,7 +270,7 @@ function Props.gableRoof(parent: Instance, cf: CFrame, width: number, depth: num
 			Name = "Roof",
 			Size = Vector3.new(width, height, depth / 2),
 			CFrame = wcf,
-			Material = Enum.Material.Slate,
+			Material = Enum.Material.RoofShingles,
 			Color = color,
 			Parent = parent,
 		})
@@ -278,7 +278,7 @@ function Props.gableRoof(parent: Instance, cf: CFrame, width: number, depth: num
 end
 
 -- Window on a wall: `cf` is on the wall surface, LookVector pointing out of the wall.
-function Props.window(parent: Instance, cf: CFrame, w: number, h: number, frameColor: Color3?)
+function Props.window(parent: Instance, cf: CFrame, w: number, h: number, frameColor: Color3?, simple: boolean?)
 	part({
 		Name = "WindowFrame",
 		Size = Vector3.new(w + 0.5, h + 0.5, 0.2),
@@ -296,6 +296,9 @@ function Props.window(parent: Instance, cf: CFrame, w: number, h: number, frameC
 		Transparency = 0.15,
 		Parent = parent,
 	})
+	if simple then
+		return -- (far away: no cross bars)
+	end
 	-- cross bars
 	part({
 		Size = Vector3.new(w, 0.15, 0.1),
@@ -323,7 +326,8 @@ function Props.house(
 	wallColor: Color3,
 	roofColor: Color3,
 	rng: Random,
-	stories: number?
+	stories: number?,
+	simple: boolean? -- far away: plain windows, no shutters / porch (fewer parts)
 )
 	local model = Instance.new("Model")
 	model.Name = "House"
@@ -370,9 +374,61 @@ function Props.house(
 					if faceSign == 1 then
 						wcf *= CFrame.Angles(0, math.pi, 0)
 					end
-					Props.window(model, wcf, 3, 3.4)
+					Props.window(model, wcf, 3, 3.4, nil, simple)
 				end
 			end
+		end
+	end
+	-- white corner trim
+	for _, cx in { -1, 1 } do
+		for _, cz in { -1, 1 } do
+			part({
+				Name = "Trim",
+				Size = Vector3.new(0.6, wallH, 0.6),
+				CFrame = base * CFrame.new(cx * width / 2, wallH / 2, cz * depth / 2),
+				Color = Color3.fromRGB(248, 248, 244),
+				Parent = model,
+			})
+		end
+	end
+	-- shutters beside the front windows, in an accent colour that goes with the walls
+	local h, sat, v = wallColor:ToHSV()
+	local shutterColor =
+		Color3.fromHSV((h + 0.5) % 1, math.clamp(sat + 0.35, 0.35, 0.75), math.clamp(v * 0.55, 0.25, 0.55))
+	for floor = 1, if simple then 0 else floors do
+		local y = (floor - 1) * 9 + 5
+		local count = math.max(2, math.floor(width / 9))
+		for i = 1, count do
+			local x = -width / 2 + (i - 0.5) * width / count
+			if not (floor == 1 and math.abs(x) < 3) then
+				for _, sx in { -1, 1 } do
+					part({
+						Name = "Shutter",
+						Size = Vector3.new(1.1, 3.6, 0.2),
+						CFrame = base * CFrame.new(x + sx * 2.2, y, -depth / 2 - 0.15),
+						Material = Enum.Material.WoodPlanks,
+						Color = shutterColor,
+						Parent = model,
+					})
+				end
+			end
+		end
+	end
+	-- little porch roof on two white columns over the front door
+	if width >= 16 and not simple then
+		part({
+			Name = "PorchRoof",
+			Size = Vector3.new(7, 0.5, 4),
+			CFrame = base * CFrame.new(0, 7.6, -depth / 2 - 2),
+			Material = Enum.Material.Slate,
+			Color = roofColor,
+			Parent = model,
+		})
+		for _, px in { -3, 3 } do
+			Props.post(model, (base * CFrame.new(px, 0.5, -depth / 2 - 3.6)).Position, 7, 0.5, {
+				Name = "Column",
+				Color = Color3.fromRGB(248, 248, 244),
+			})
 		end
 	end
 	-- door + step
@@ -381,7 +437,7 @@ function Props.house(
 		Size = Vector3.new(3.2, 6.5, 0.3),
 		CFrame = base * CFrame.new(0, 3.25 + 0.4, -depth / 2 - 0.1),
 		Material = Enum.Material.Wood,
-		Color = Color3.fromRGB(120, 60, 45),
+		Color = shutterColor,
 		Parent = model,
 	})
 	Props.ball(model, (base * CFrame.new(1.1, 3.6, -depth / 2 - 0.3)).Position, 0.3, {
@@ -648,6 +704,317 @@ function Props.bleachers(
 		})
 		z += 6
 	end
+end
+
+----------------------------------------------------------------------
+-- Scenery for the realistic-but-colourful worlds
+----------------------------------------------------------------------
+
+local FOREST_GREENS = {
+	Color3.fromRGB(62, 132, 48),
+	Color3.fromRGB(78, 150, 56),
+	Color3.fromRGB(52, 116, 52),
+	Color3.fromRGB(96, 160, 62),
+	Color3.fromRGB(70, 124, 44),
+}
+
+-- Cheap tree for forests on the hills (3 parts). `warm` mixes in some autumn colours.
+function Props.forestTree(parent: Instance, base: Vector3, scale: number, rng: Random, warm: boolean?)
+	local height = rng:NextNumber(7, 10) * scale
+	Props.post(parent, base, height, 1.2 * scale, { Material = Enum.Material.Wood, Color = Color3.fromRGB(92, 68, 48) })
+	local green = FOREST_GREENS[rng:NextInteger(1, #FOREST_GREENS)]
+	if warm and rng:NextNumber() < 0.3 then
+		green = green:Lerp(Color3.fromRGB(220, 140, 40), rng:NextNumber(0.4, 0.8))
+	end
+	local d = rng:NextNumber(9, 12) * scale
+	Props.ball(parent, base + Vector3.new(0, height, 0), d, { Material = Enum.Material.Grass, Color = green })
+	Props.ball(
+		parent,
+		base + Vector3.new(rng:NextNumber(-1.5, 1.5), height + d * 0.35, rng:NextNumber(-1.5, 1.5)),
+		d * 0.72,
+		{
+			Material = Enum.Material.Grass,
+			Color = green:Lerp(Color3.fromRGB(150, 200, 80), 0.18),
+		}
+	)
+end
+
+-- Round trampoline: blue padded rim, black mat, legs.
+function Props.trampoline(parent: Instance, base: Vector3)
+	Props.disc(parent, base + Vector3.new(0, 3, 0), 14, 0.6, { Name = "Pad", Color = Color3.fromRGB(40, 110, 210) })
+	Props.disc(parent, base + Vector3.new(0, 3.05, 0), 11.5, 0.6, { Name = "Mat", Color = Color3.fromRGB(30, 30, 34) })
+	for i = 0, 5 do
+		local a = i * math.pi / 3
+		Props.post(parent, base + Vector3.new(math.cos(a) * 6.3, 0, math.sin(a) * 6.3), 2.8, 0.35, {
+			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(170, 170, 176),
+		})
+	end
+end
+
+-- In-ground pool: concrete border and blue water, with a ladder.
+function Props.pool(parent: Instance, cf: CFrame, width: number, length: number)
+	part({
+		Name = "PoolDeck",
+		Size = Vector3.new(width + 4, 0.3, length + 4),
+		CFrame = cf * CFrame.new(0, 0.15, 0),
+		Material = Enum.Material.Concrete,
+		Color = Color3.fromRGB(224, 220, 210),
+		Parent = parent,
+	})
+	part({
+		Name = "Water",
+		Size = Vector3.new(width, 0.3, length),
+		CFrame = cf * CFrame.new(0, 0.2, 0),
+		Material = Enum.Material.Glass,
+		Color = Color3.fromRGB(60, 180, 235),
+		Transparency = 0.15,
+		Reflectance = 0.2,
+		Parent = parent,
+	})
+	for _, x in { -0.6, 0.6 } do
+		Props.post(parent, (cf * CFrame.new(x, 0.3, -length / 2 + 0.3)).Position, 2.5, 0.15, {
+			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(220, 220, 225),
+		})
+	end
+end
+
+function Props.picnicTable(parent: Instance, cf: CFrame, color: Color3)
+	local material = Enum.Material.WoodPlanks
+	part({
+		Name = "TableTop",
+		Size = Vector3.new(6, 0.3, 2.6),
+		CFrame = cf * CFrame.new(0, 2.6, 0),
+		Material = material,
+		Color = color,
+		Parent = parent,
+	})
+	for _, z in { -2, 2 } do
+		part({
+			Name = "Bench",
+			Size = Vector3.new(6, 0.25, 0.9),
+			CFrame = cf * CFrame.new(0, 1.5, z),
+			Material = material,
+			Color = color,
+			Parent = parent,
+		})
+	end
+	for _, x in { -2.4, 2.4 } do
+		part({
+			Size = Vector3.new(0.3, 2.6, 4.6),
+			CFrame = cf * CFrame.new(x, 1.3, 0),
+			Material = material,
+			Color = color:Lerp(Color3.new(0, 0, 0), 0.2),
+			Parent = parent,
+		})
+	end
+end
+
+-- Trimmed hedge along X (local).
+function Props.hedge(parent: Instance, cf: CFrame, length: number, height: number?)
+	local h = height or 3.5
+	part({
+		Name = "Hedge",
+		Size = Vector3.new(length, h, 2.6),
+		CFrame = cf * CFrame.new(0, h / 2, 0),
+		Material = Enum.Material.Grass,
+		Color = Color3.fromRGB(58, 128, 50),
+		Parent = parent,
+	})
+end
+
+-- Street light: grey pole with an arm and a lamp.
+function Props.streetLight(parent: Instance, base: Vector3, towards: Vector3)
+	local metal = { Material = Enum.Material.Metal, Color = Color3.fromRGB(70, 74, 80) }
+	Props.post(parent, base, 14, 0.5, metal)
+	local dir = Vector3.new(towards.X - base.X, 0, towards.Z - base.Z).Unit
+	local armEnd = base + Vector3.new(0, 14, 0) + dir * 4
+	Props.cylinder(parent, base + Vector3.new(0, 13.8, 0), armEnd, 0.3, metal)
+	part({
+		Name = "Lamp",
+		Size = Vector3.new(1.8, 0.5, 1),
+		CFrame = CFrame.lookAt(armEnd - Vector3.new(0, 0.3, 0), armEnd - Vector3.new(0, 0.3, 0) + dir),
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 240, 200),
+		Parent = parent,
+	})
+end
+
+-- Shipping container (20 studs long).
+function Props.container(parent: Instance, cf: CFrame, color: Color3)
+	part({
+		Name = "Container",
+		Size = Vector3.new(8, 8.5, 20),
+		CFrame = cf * CFrame.new(0, 4.25, 0),
+		Material = Enum.Material.Metal,
+		Color = color,
+		Parent = parent,
+	})
+	-- door end: darker frame and two locking bars
+	part({
+		Size = Vector3.new(8.1, 8.6, 0.3),
+		CFrame = cf * CFrame.new(0, 4.25, -10),
+		Material = Enum.Material.Metal,
+		Color = color:Lerp(Color3.new(0, 0, 0), 0.25),
+		Parent = parent,
+	})
+	for _, x in { -1.5, 1.5 } do
+		part({
+			Size = Vector3.new(0.2, 8, 0.2),
+			CFrame = cf * CFrame.new(x, 4.25, -10.2),
+			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(200, 200, 200),
+			Parent = parent,
+		})
+	end
+end
+
+-- Yellow school bus, parked.
+function Props.schoolBus(parent: Instance, cf: CFrame)
+	local yellow = Color3.fromRGB(250, 190, 30)
+	part({
+		Name = "Bus",
+		Size = Vector3.new(8, 7, 30),
+		CFrame = cf * CFrame.new(0, 5, 0),
+		Material = Enum.Material.Metal,
+		Color = yellow,
+		Parent = parent,
+	})
+	part({
+		Size = Vector3.new(8, 4.5, 5),
+		CFrame = cf * CFrame.new(0, 3.7, -17),
+		Material = Enum.Material.Metal,
+		Color = yellow,
+		Parent = parent,
+	})
+	part({
+		Size = Vector3.new(8.05, 0.5, 30),
+		CFrame = cf * CFrame.new(0, 3.4, 0),
+		Color = Color3.fromRGB(30, 30, 30),
+		Parent = parent,
+	})
+	for _, x in { -4.02, 4.02 } do
+		part({
+			Name = "BusWindows",
+			Size = Vector3.new(0.1, 2.2, 24),
+			CFrame = cf * CFrame.new(x, 6.6, 1),
+			Material = Enum.Material.Glass,
+			Color = Color3.fromRGB(120, 150, 170),
+			Reflectance = 0.2,
+			Parent = parent,
+		})
+	end
+	for _, z in { -14, 10 } do
+		for _, x in { -3.6, 3.6 } do
+			Props.cylinder(
+				parent,
+				(cf * CFrame.new(x - 0.4, 1.5, z)).Position,
+				(cf * CFrame.new(x + 0.4, 1.5, z)).Position,
+				3,
+				{
+					Color = Color3.fromRGB(25, 25, 25),
+				}
+			)
+		end
+	end
+end
+
+-- A long painted wall with a colourful mural of big shapes (local X = along the wall).
+function Props.muralWall(parent: Instance, cf: CFrame, length: number, rng: Random)
+	local h = 10
+	part({
+		Name = "MuralWall",
+		Size = Vector3.new(length, h, 1),
+		CFrame = cf * CFrame.new(0, h / 2, 0),
+		Material = Enum.Material.Concrete,
+		Color = Color3.fromRGB(235, 232, 224),
+		Parent = parent,
+	})
+	local paints = {
+		Color3.fromRGB(230, 70, 60),
+		Color3.fromRGB(250, 180, 40),
+		Color3.fromRGB(60, 170, 90),
+		Color3.fromRGB(50, 130, 220),
+		Color3.fromRGB(140, 80, 200),
+		Color3.fromRGB(40, 190, 190),
+	}
+	local x = -length / 2 + 4
+	while x < length / 2 - 4 do
+		local w = rng:NextNumber(5, 12)
+		local color = paints[rng:NextInteger(1, #paints)]
+		if rng:NextNumber() < 0.5 then
+			-- a painted circle: a very short cylinder lying flat on the wall's face
+			local y = rng:NextNumber(3.5, 6.5)
+			Props.cylinder(
+				parent,
+				(cf * CFrame.new(x, y, -0.5)).Position,
+				(cf * CFrame.new(x, y, -0.62)).Position,
+				math.min(w, 7),
+				{ Name = "Paint", Color = color, CastShadow = false }
+			)
+		else
+			part({
+				Name = "Paint",
+				Size = Vector3.new(w, rng:NextNumber(2, 7), 0.1),
+				CFrame = cf
+					* CFrame.new(x, rng:NextNumber(2.5, 6), -0.55)
+					* CFrame.Angles(0, 0, rng:NextNumber(-0.3, 0.3)),
+				Color = color,
+				CastShadow = false,
+				Parent = parent,
+			})
+		end
+		x += w * 0.8 + rng:NextNumber(1, 3)
+	end
+end
+
+-- A city high-rise: a tall block with window bands and a roof cap.
+function Props.tower(parent: Instance, base: Vector3, w: number, d: number, h: number, color: Color3, glass: Color3)
+	part({
+		Name = "Tower",
+		Size = Vector3.new(w, h, d),
+		CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0)),
+		Material = Enum.Material.Concrete,
+		Color = color,
+		Parent = parent,
+	})
+	-- window bands (at most 8, spread over the height, to keep the part count down)
+	local floors = math.floor(h / 9)
+	local every = math.max(1, math.ceil(floors / 8))
+	for i = 1, floors, every do
+		part({
+			Name = "WindowBand",
+			Size = Vector3.new(w + 0.2, 3.2 * math.min(every, 2), d + 0.2),
+			CFrame = CFrame.new(base + Vector3.new(0, i * 9 - 3.5, 0)),
+			Material = Enum.Material.Glass,
+			Color = glass,
+			Reflectance = 0.3,
+			Parent = parent,
+		})
+	end
+	part({
+		Name = "RoofCap",
+		Size = Vector3.new(w * 0.6, 4, d * 0.6),
+		CFrame = CFrame.new(base + Vector3.new(0, h + 2, 0)),
+		Material = Enum.Material.Metal,
+		Color = color:Lerp(Color3.new(0, 0, 0), 0.25),
+		Parent = parent,
+	})
+end
+
+-- Flag on a pole (local -Z = the way the flag flies).
+function Props.flag(parent: Instance, base: Vector3, height: number, color: Color3)
+	Props.post(parent, base, height, 0.35, { Material = Enum.Material.Metal, Color = Color3.fromRGB(220, 220, 225) })
+	part({
+		Name = "Flag",
+		Size = Vector3.new(0.15, 3.2, 5),
+		CFrame = CFrame.new(base + Vector3.new(0, height - 1.8, 2.6)),
+		Material = Enum.Material.Fabric,
+		Color = color,
+		CastShadow = false,
+		Parent = parent,
+	})
 end
 
 return Props

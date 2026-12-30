@@ -16,4 +16,5 @@ Views: `batter` (behind the plate, like the game), `far` (halfway down the field
 `render.py` is a small z-buffer rasterizer (numpy + Pillow): flat colours with sun shading, Neon glows,
 distance haze in the Atmosphere colour. No textures, text, shadows or skybox - it's for shapes,
 colours and layout. The map's `Random` is a stand-in (`rt.luau`), so randomly scattered props (trees,
-gumdrops, clouds) sit in other spots than in the game.
+hills, patches) sit in other spots than in the game. Terrain (Ground.luau) is drawn as plain blocks and
+balls in the material's colour - real Roblox terrain (grass blades, rock detail, water) looks much richer.

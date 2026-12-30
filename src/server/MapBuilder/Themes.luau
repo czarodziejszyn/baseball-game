@@ -14,6 +14,7 @@
 ]]
 
 local Props = require(script.Parent.Props)
+local Ground = require(script.Parent.Ground)
 
 local Themes = {}
 
@@ -41,30 +42,70 @@ export type Context = {
 local OUTER_WIDTH = 370 -- ground beyond the field on each side (worlds are 900 studs apart)
 local rgb = Color3.fromRGB
 
+local function at(ctx: Context, x: number, y: number, z: number): Vector3
+	return ctx.origin + Vector3.new(x, y, z)
+end
+
+-- Frame standing at (x, z) facing `lookAt` (both relative to the origin).
+local function facing(ctx: Context, x: number, z: number, lookX: number, lookZ: number): CFrame
+	return CFrame.lookAt(at(ctx, x, 0, z), at(ctx, lookX, 0, lookZ))
+end
+
 ----------------------------------------------------------------------
 -- Shared pieces
 ----------------------------------------------------------------------
 
--- Ground around the field (both sides and behind the plate area).
-local function outerGround(ctx: Context, material: Enum.Material, color: Color3)
-	local props = { Name = "OuterGround", Material = material, Color = color }
+-- Ground around the field (both sides and behind the plate area): real terrain, top at y = 0.
+-- (`color` is only used by the old part-based version; terrain colours are set in Ground.Setup.)
+local function outerGround(ctx: Context, material: Enum.Material, _color: Color3?)
+	local o = ctx.origin
 	for _, side in { -1, 1 } do
-		Props.strip(
-			ctx.model,
-			ctx.origin,
-			side * (ctx.half + OUTER_WIDTH / 2),
-			-0.5,
-			-200,
-			ctx.mapLength + 60,
-			OUTER_WIDTH,
-			1,
-			props
-		)
+		-- (+5 so neighbouring worlds' ground meets in the middle: worlds are 900 apart)
+		local xNear, xFar = o.X + side * ctx.half, o.X + side * (ctx.half + OUTER_WIDTH + 5)
+		Ground.Flat(math.min(xNear, xFar), math.max(xNear, xFar), o.Z - 220, o.Z + ctx.mapLength + 240, material)
 	end
-	Props.strip(ctx.model, ctx.origin, 0, -0.5, -200, -45, ctx.half * 2, 1, props)
+	Ground.Flat(o.X - ctx.half, o.X + ctx.half, o.Z - 220, o.Z - 45, material)
+	-- and past the end of the map
+	Ground.Flat(o.X - ctx.half, o.X + ctx.half, o.Z + ctx.mapLength, o.Z + ctx.mapLength + 240, material)
 end
 
--- Mowing pattern: light see-through stripes lying on the grass.
+-- Rolling hills with forests on the horizon: both sides, behind the lobby and past the end of the map.
+-- `keepOut(x, z)` (relative) can veto spots (e.g. a lake). Trees use `treeFn(base, scale)`.
+local function horizon(
+	ctx: Context,
+	material: Enum.Material,
+	treeFn: ((Vector3, number) -> ())?,
+	keepOut: ((number, number) -> boolean)?
+)
+	local rng = ctx.rng
+	local spots = {}
+	for _, side in { -1, 1 } do
+		for z = -200, ctx.mapLength + 200, 95 do
+			table.insert(spots, { side * rng:NextNumber(ctx.half + 300, ctx.half + 360), z + rng:NextNumber(-30, 30) })
+		end
+	end
+	for x = -ctx.half - 250, ctx.half + 250, 110 do
+		table.insert(spots, { x + rng:NextNumber(-25, 25), -205 + rng:NextNumber(-15, 15) })
+		table.insert(spots, { x + rng:NextNumber(-25, 25), ctx.mapLength + 200 + rng:NextNumber(-15, 15) })
+	end
+	for _, spot in spots do
+		local x, z = spot[1], spot[2]
+		if not (keepOut and keepOut(x, z)) then
+			local radius = rng:NextNumber(70, 115)
+			local height = rng:NextNumber(22, 50)
+			local surface = Ground.Hill(at(ctx, x, 0, z), radius, height, material)
+			if treeFn then
+				for _ = 1, rng:NextInteger(4, 7) do
+					local a = rng:NextNumber(0, math.pi * 2)
+					local d = rng:NextNumber(0, radius * 0.65)
+					local tx, tz = x + math.cos(a) * d, z + math.sin(a) * d
+					treeFn(at(ctx, tx, surface(d) - 0.5, tz), rng:NextNumber(1.1, 1.6))
+				end
+			end
+		end
+	end
+end
+
 local function mowStripes(ctx: Context, stripeWidth: number, zStart: number, zEnd: number, strength: number)
 	local count = math.floor(ctx.half * 2 / stripeWidth)
 	for i = 0, count - 1, 2 do
@@ -97,15 +138,6 @@ local function crossStripes(ctx: Context, step: number, zStart: number, zEnd: nu
 		})
 		z += step * 2
 	end
-end
-
-local function at(ctx: Context, x: number, y: number, z: number): Vector3
-	return ctx.origin + Vector3.new(x, y, z)
-end
-
--- Frame standing at (x, z) facing `lookAt` (both relative to the origin).
-local function facing(ctx: Context, x: number, z: number, lookX: number, lookZ: number): CFrame
-	return CFrame.lookAt(at(ctx, x, 0, z), at(ctx, lookX, 0, lookZ))
 end
 
 -- The world's name on a board (front = the side facing the field).
@@ -201,20 +233,92 @@ local function lawnChair(ctx: Context, cf: CFrame, color: Color3)
 	end
 end
 
+-- Natural but lively house colours (painted siding) and roofs
+local HOUSE_COLORS = {
+	rgb(128, 176, 224), -- sky blue
+	rgb(246, 212, 116), -- butter yellow
+	rgb(158, 198, 146), -- sage green
+	rgb(226, 122, 98), -- coral red
+	rgb(244, 242, 234), -- white
+	rgb(108, 150, 190), -- denim blue
+	rgb(236, 176, 110), -- apricot
+}
+local ROOF_COLORS = { rgb(62, 66, 76), rgb(96, 66, 50), rgb(136, 58, 48), rgb(52, 80, 108) }
+
+-- Something in a neighbour's yard (between the fence and their house).
+local function yardDetail(ctx: Context, side: number, z: number, i: number)
+	local rng = ctx.rng
+	local kind = (i + (if side == 1 then 1 else 0)) % 5
+	local x = side * rng:NextNumber(100, 132)
+	if kind == 0 then
+		Props.trampoline(ctx.model, at(ctx, x, 0, z + rng:NextNumber(-14, 14)))
+	elseif kind == 1 then
+		Props.pool(ctx.model, facing(ctx, side * 118, z, 0, z) * CFrame.Angles(0, math.rad(90), 0), 28, 12)
+	elseif kind == 2 then
+		Props.picnicTable(ctx.model, facing(ctx, x, z + 10, 0, z + 10), rgb(150, 100, 60))
+		Props.flowerBed(ctx.model, CFrame.new(at(ctx, side * 140, 0, z - 16)), 10, rng)
+	elseif kind == 3 then
+		Props.hedge(ctx.model, facing(ctx, side * 138, z, side * 200, z), 30)
+		Props.flowerBed(ctx.model, CFrame.new(at(ctx, x, 0, z + 12)), 8, rng)
+	else
+		Props.picnicTable(ctx.model, facing(ctx, x, z - 8, 0, z - 8), rgb(200, 70, 55))
+	end
+end
+
+-- A residential street behind a row of houses: asphalt, centre line, sidewalks, lamps, parked cars.
+local function street(ctx: Context, side: number)
+	local rng = ctx.rng
+	local z0, z1 = -200, math.min(ctx.mapLength, 1000) + 100
+	Props.strip(ctx.model, ctx.origin, side * 202, 0.05, z0, z1, 20, 0.1, {
+		Name = "Street",
+		Material = Enum.Material.Asphalt,
+		Color = rgb(66, 66, 70),
+	})
+	for _, sx in { 189.5, 214.5 } do
+		Props.strip(ctx.model, ctx.origin, side * sx, 0.2, z0, z1, 5, 0.4, {
+			Name = "Sidewalk",
+			Material = Enum.Material.Concrete,
+			Color = rgb(205, 203, 196),
+		})
+	end
+	for z = z0 + 6, z1 - 6, 24 do
+		Props.part({
+			Name = "LaneDash",
+			Size = Vector3.new(0.5, 0.05, 10),
+			CFrame = CFrame.new(at(ctx, side * 202, 0.12, z)),
+			Color = rgb(250, 205, 50),
+			Parent = ctx.model,
+		})
+	end
+	local carColors =
+		{ rgb(200, 40, 40), rgb(40, 90, 190), rgb(240, 240, 240), rgb(30, 30, 34), rgb(60, 150, 90), rgb(240, 170, 40) }
+	for i, z in Props.steps(-150, z1 - 40, 80, 2000, 80) do
+		Props.streetLight(ctx.model, at(ctx, side * 188, 0, z), at(ctx, side * 202, 0, z))
+		if rng:NextNumber() < 0.45 then
+			local lane = side * (if i % 2 == 0 then 196 else 208)
+			Props.car(
+				ctx.model,
+				facing(ctx, lane, z + 30, lane, z + 40),
+				carColors[rng:NextInteger(1, #carColors)],
+				false
+			)
+		end
+	end
+end
+
 function Themes.Backyard(ctx: Context)
 	local rng = ctx.rng
 	local half = ctx.half
-	local lawn = ctx.world.Theme.Grass
 
-	-- Lawn everywhere (also on the plate area), mowed in stripes
+	-- Lawn everywhere (also on the plate area), mowed in stripes; real grass terrain around it
 	ctx.battingArea.Material = Enum.Material.Grass
 	ctx.battingArea.Color = ctx.world.Theme.Grass2
-	outerGround(ctx, Enum.Material.Grass, lawn:Lerp(rgb(120, 150, 60), 0.3))
+	outerGround(ctx, Enum.Material.Grass)
 	mowStripes(ctx, 10, -45, ctx.wallZ, 0.1)
 
 	-- Family house behind the plate area, with a wooden deck and flower beds
 	local houseCf = facing(ctx, 0, -74, 0, 0)
-	Props.house(ctx.model, houseCf, 70, 28, rgb(236, 226, 200), rgb(70, 72, 82), rng, 2)
+	Props.house(ctx.model, houseCf, 70, 28, rgb(244, 226, 168), rgb(62, 70, 86), rng, 2)
 	worldSign(ctx, at(ctx, 0, 13.5, -59.6), Vector3.new(36, 6, 0.5), rgb(40, 50, 70))
 	Props.part({
 		Name = "Deck",
@@ -279,7 +383,7 @@ function Themes.Backyard(ctx: Context)
 				Props.bush(ctx.model, at(ctx, side * rng:NextNumber(80, 84), 0, z + 10), 1, rng)
 			end
 		end
-		local colors = { rgb(230, 220, 190), rgb(190, 210, 225), rgb(225, 200, 190), rgb(210, 225, 200) }
+		-- neighbours' houses facing the field, each with something in its yard
 		for i, z in Props.steps(-40, math.min(ctx.mapLength, 800), 95, 800, 95) do
 			local x = side * 160
 			Props.house(
@@ -287,12 +391,45 @@ function Themes.Backyard(ctx: Context)
 				facing(ctx, x, z, 0, z),
 				rng:NextNumber(28, 36),
 				22,
-				colors[(i % #colors) + 1],
-				rgb(80, 75, 80):Lerp(rgb(120, 60, 50), rng:NextNumber()),
+				HOUSE_COLORS[(i + (if side == 1 then 2 else 0)) % #HOUSE_COLORS + 1],
+				ROOF_COLORS[rng:NextInteger(1, #ROOF_COLORS)],
 				rng,
 				rng:NextInteger(1, 2)
 			)
+			yardDetail(ctx, side, z, i)
 		end
+		-- the street behind the houses, and a second row of houses across it
+		street(ctx, side)
+		for i, z in Props.steps(-40, math.min(ctx.mapLength, 900), 80, 900, 80) do
+			Props.house(
+				ctx.model,
+				facing(ctx, side * 248, z + 20, side * 200, z + 20),
+				rng:NextNumber(26, 34),
+				20,
+				HOUSE_COLORS[(i + 3) % #HOUSE_COLORS + 1],
+				ROOF_COLORS[rng:NextInteger(1, #ROOF_COLORS)],
+				rng,
+				rng:NextInteger(1, 2),
+				true -- far from the field: simpler build
+			)
+		end
+	end
+
+	-- Green hills with woods all around, and a pond among them on the left
+	Ground.Lake(at(ctx, -318, 0, 520), 70, 150, 6)
+	horizon(ctx, Enum.Material.Grass, function(base, scale)
+		Props.forestTree(ctx.model, base, scale, rng, true)
+	end, function(x, z)
+		return x < 0 and math.abs(z - 520) < 170
+	end)
+	for _ = 1, 10 do -- trees around the pond
+		local a = rng:NextNumber(0, math.pi * 2)
+		Props.forestTree(
+			ctx.model,
+			at(ctx, -318 + math.cos(a) * 52, 0, 520 + math.sin(a) * 95),
+			rng:NextNumber(1, 1.3),
+			rng
+		)
 	end
 
 	-- End of the yard: the wall is a tall wooden fence
@@ -408,8 +545,22 @@ function Themes.Sandlot(ctx: Context)
 	local half = ctx.half
 	local dust = ctx.world.Theme.Dirt
 
-	outerGround(ctx, Enum.Material.Ground, rgb(185, 160, 115))
+	outerGround(ctx, Enum.Material.Ground)
 	mowStripes(ctx, 15, 20, ctx.wallZ, 0.05)
+	-- patches of grass and sand on the dirt around the lot
+	for _ = 1, 26 do
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		local x = ctx.origin.X + side * rng:NextNumber(half + 40, half + 300)
+		local z = ctx.origin.Z + rng:NextNumber(-150, math.min(ctx.mapLength, 1200))
+		local w, l = rng:NextNumber(20, 60), rng:NextNumber(20, 70)
+		Ground.Flat(
+			x - w / 2,
+			x + w / 2,
+			z - l / 2,
+			z + l / 2,
+			if rng:NextNumber() < 0.6 then Enum.Material.Grass else Enum.Material.Sand
+		)
+	end
 
 	-- Worn dirt patches on the near field
 	for _ = 1, 30 do
@@ -478,7 +629,44 @@ function Themes.Sandlot(ctx: Context)
 	end
 	waterTower(ctx, at(ctx, -230, 0, 330))
 
-	-- Junk: tire piles and barrels along the fences, dry trees further out
+	-- Shipping containers stacked past the parking lot, a school bus, a painted mural wall
+	local containerColors =
+		{ rgb(196, 62, 50), rgb(46, 104, 172), rgb(60, 142, 84), rgb(232, 132, 40), rgb(240, 196, 40) }
+	for i = 0, 5 do
+		local z = 70 + i * 24
+		Props.container(ctx.model, facing(ctx, -150, z, -150, z + 100), containerColors[i % #containerColors + 1])
+		if i % 2 == 0 then
+			Props.container(
+				ctx.model,
+				facing(ctx, -150, z, -150, z + 100) * CFrame.new(0, 8.6, 0),
+				containerColors[(i + 2) % #containerColors + 1]
+			)
+		end
+		Props.container(
+			ctx.model,
+			facing(ctx, -162, z + 6, -162, z + 106),
+			containerColors[(i + 3) % #containerColors + 1]
+		)
+	end
+	Props.schoolBus(ctx.model, facing(ctx, -120, 62, -120, 162))
+	-- (facing the field: the wall's local X already runs along the field)
+	Props.muralWall(ctx.model, facing(ctx, 160, 170, 0, 170), 150, rng)
+
+	-- Red-rock mesas and sandy hills on the horizon
+	horizon(ctx, Enum.Material.Sandstone, nil, nil)
+	for _, side in { -1, 1 } do
+		for z = 80, math.min(ctx.mapLength, 2400), 260 do
+			Ground.Mesa(
+				at(ctx, side * rng:NextNumber(half + 320, half + 380), 0, z + rng:NextNumber(-40, 40)),
+				rng:NextNumber(60, 110),
+				rng:NextNumber(70, 130),
+				rng:NextNumber(30, 65),
+				if rng:NextNumber() < 0.7 then Enum.Material.Sandstone else Enum.Material.Rock
+			)
+		end
+	end
+
+	-- Junk: tire piles and barrels along the fences, trees further out (some green, some dry)
 	for _, side in { -1, 1 } do
 		for _, z in Props.steps(80, math.min(ctx.mapLength, 800), 110, 800, 110) do
 			if rng:NextNumber() < 0.5 then
@@ -494,7 +682,7 @@ function Themes.Sandlot(ctx: Context)
 					at(ctx, side * rng:NextNumber(170, 260), 0, z + rng:NextNumber(-20, 20)),
 					rng:NextNumber(0.9, 1.3),
 					rng,
-					true
+					rng:NextNumber() < 0.4
 				)
 			end
 		end
@@ -759,11 +947,71 @@ local function jumbotron(ctx: Context, center: Vector3)
 	})
 end
 
+-- Far down the stands individual fans would be thousands of parts: rows of short multicolour blocks
+-- read as a packed crowd from the field.
+local function crowdBlocks(ctx: Context, side: number, zStart: number, zEnd: number)
+	local rng = ctx.rng
+	for i = 0, 9 do
+		local x = side * (STANDS_FRONT + i * TIER_DEPTH + 2.3)
+		local y = (i + 1) * TIER_RISE
+		local z = zStart
+		while z < zEnd do
+			local len = rng:NextNumber(16, 28)
+			if rng:NextNumber() < 0.8 then
+				Props.part({
+					Name = "CrowdBlock",
+					Size = Vector3.new(1.1, 2.2, len),
+					CFrame = CFrame.new(at(ctx, x, y + 1.1, z + len / 2)),
+					Color = SHIRTS[rng:NextInteger(1, #SHIRTS)],
+					CastShadow = false,
+					Parent = ctx.model,
+				})
+			end
+			z += len + rng:NextNumber(0, 2)
+		end
+	end
+end
+
+-- A city behind the stadium: high-rises in varied colours on both sides and at the far end.
+local function skyline(ctx: Context)
+	local rng = ctx.rng
+	local colors = {
+		rgb(236, 232, 222),
+		rgb(214, 170, 120),
+		rgb(120, 150, 190),
+		rgb(196, 96, 80),
+		rgb(90, 170, 170),
+		rgb(240, 210, 140),
+	}
+	local glasses = { rgb(90, 150, 200), rgb(70, 120, 160), rgb(110, 190, 210), rgb(60, 90, 120) }
+	local function building(x: number, z: number)
+		Props.tower(
+			ctx.model,
+			at(ctx, x, 0, z),
+			rng:NextNumber(30, 55),
+			rng:NextNumber(30, 55),
+			rng:NextNumber(70, 230),
+			colors[rng:NextInteger(1, #colors)],
+			glasses[rng:NextInteger(1, #glasses)]
+		)
+	end
+	for _, side in { -1, 1 } do
+		for z = -150, math.min(ctx.mapLength, 2200), 95 do
+			building(side * rng:NextNumber(ctx.half + 290, ctx.half + 350), z + rng:NextNumber(-15, 15))
+		end
+	end
+	for x = -ctx.half - 200, ctx.half + 200, 90 do
+		building(x + rng:NextNumber(-10, 10), ctx.mapLength + rng:NextNumber(140, 200))
+		building(x + rng:NextNumber(-10, 10), -230 + rng:NextNumber(-20, 0))
+	end
+end
+
 function Themes.Stadium(ctx: Context)
 	local theme = ctx.world.Theme
-	local seatColor = theme.Wall:Lerp(rgb(40, 90, 200), 0.5)
+	local seatColor = rgb(34, 96, 206) -- bright blue seats
+	local rng = ctx.rng
 
-	outerGround(ctx, Enum.Material.Concrete, rgb(175, 175, 180))
+	outerGround(ctx, Enum.Material.Asphalt) -- parking all around the stadium
 	-- Checkerboard mowing on the field near the plate, stripes further out
 	mowStripes(ctx, 15, 20, ctx.wallZ, 0.09)
 	crossStripes(ctx, 15, 20, math.min(ctx.wallZ, 700), 0.07)
@@ -814,6 +1062,7 @@ function Themes.Stadium(ctx: Context)
 	for _, side in { -1, 1 } do
 		sideStands(ctx, side, seatColor)
 		crowd(ctx, side, -30, 160)
+		crowdBlocks(ctx, side, 160, math.min(ctx.wallZ, 1500))
 		dugout(ctx, side, -36, -14)
 		for _, z in Props.steps(0, math.min(ctx.wallZ, 1600), 320, 1600, 320) do
 			lightTower(ctx, at(ctx, side * (STANDS_FRONT + TIERS * TIER_DEPTH + 1), 32, z), at(ctx, 0, 0, z + 120))
@@ -821,6 +1070,54 @@ function Themes.Stadium(ctx: Context)
 	end
 	backStands(ctx, seatColor)
 	jumbotron(ctx, at(ctx, STANDS_FRONT + TIERS * TIER_DEPTH + 6, 50, 280))
+
+	-- Flags along the top of both grandstands
+	local back = STANDS_FRONT + TIERS * TIER_DEPTH
+	local flagColors = { rgb(230, 50, 50), rgb(250, 200, 40), rgb(40, 120, 230), rgb(250, 250, 250), rgb(40, 170, 90) }
+	for _, side in { -1, 1 } do
+		for i, z in Props.steps(-30, math.min(ctx.wallZ, 1500), 45, 1500, 45) do
+			Props.flag(ctx.model, at(ctx, side * (back + 1), 32, z), 9, flagColors[i % #flagColors + 1])
+		end
+	end
+
+	-- Outside: parking with cars, grass strips with trees, then a colourful city skyline
+	local carColors = {
+		rgb(200, 40, 40),
+		rgb(40, 90, 190),
+		rgb(240, 240, 240),
+		rgb(30, 30, 34),
+		rgb(150, 150, 158),
+		rgb(240, 170, 40),
+	}
+	for _, side in { -1, 1 } do
+		for _, z in Props.steps(-20, 500, 16, 500, 16) do
+			if rng:NextNumber() < 0.45 then
+				local x = side * (back + rng:NextInteger(2, 5) * 14)
+				Props.car(
+					ctx.model,
+					facing(ctx, x, z, x - side * 10, z),
+					carColors[rng:NextInteger(1, #carColors)],
+					false
+				)
+			end
+		end
+		Ground.Flat(
+			ctx.origin.X + side * (back + 96) - 6,
+			ctx.origin.X + side * (back + 96) + 6,
+			ctx.origin.Z - 200,
+			ctx.origin.Z + ctx.mapLength + 200,
+			Enum.Material.Grass
+		)
+		for z = -180, ctx.mapLength + 150, 48 do
+			Props.forestTree(
+				ctx.model,
+				at(ctx, side * (back + 96), 0, z + rng:NextNumber(-6, 6)),
+				rng:NextNumber(0.9, 1.15),
+				rng
+			)
+		end
+	end
+	skyline(ctx)
 end
 
 return Themes

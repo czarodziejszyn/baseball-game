@@ -18,6 +18,7 @@ local Format = require(Shared.Format)
 local Props = require(script.Props)
 local Dispensers = require(script.Dispensers)
 local Themes = require(script.Themes)
+local Ground = require(script.Ground)
 
 local MapBuilder = {}
 
@@ -175,15 +176,18 @@ local function buildPlate(parent: Instance, contact: Vector3, batter: Vector3, w
 end
 
 -- Sunny, hazy, slightly cinematic lighting (the same for every world).
+-- Bright, clear midday with rich (but natural) colours. The place uses Future lighting
+-- (default.project.json -> Lighting.Technology) for real shadows and lamp / neon light.
 local function setupLighting()
 	local lighting = game:GetService("Lighting")
-	lighting.ClockTime = 14.5
-	lighting.GeographicLatitude = 35
-	lighting.Brightness = 2.8
-	lighting.OutdoorAmbient = Color3.fromRGB(135, 135, 140)
+	lighting.ClockTime = 14
+	lighting.GeographicLatitude = 40
+	lighting.Brightness = 3
+	lighting.OutdoorAmbient = Color3.fromRGB(128, 130, 140)
+	lighting.Ambient = Color3.fromRGB(70, 70, 80)
 	lighting.EnvironmentDiffuseScale = 1
 	lighting.EnvironmentSpecularScale = 1
-	lighting.ShadowSoftness = 0.25
+	lighting.ShadowSoftness = 0.2
 	local function ensure(className: string, props)
 		local existing = lighting:FindFirstChildOfClass(className)
 		local effect = existing or Instance.new(className)
@@ -193,17 +197,18 @@ local function setupLighting()
 		effect.Parent = lighting
 	end
 	ensure("Atmosphere", {
-		Density = 0.27,
-		Offset = 0.2,
-		Color = Color3.fromRGB(200, 215, 230),
-		Decay = Color3.fromRGB(110, 125, 150),
-		Glare = 0.25,
-		Haze = 1.4,
+		Density = 0.28,
+		Offset = 0.25,
+		Color = Color3.fromRGB(190, 214, 240), -- light blue haze in the distance
+		Decay = Color3.fromRGB(96, 128, 170),
+		Glare = 0.3,
+		Haze = 1.1,
 	})
-	ensure("Sky", { SunAngularSize = 14, StarCount = 0 })
-	ensure("BloomEffect", { Intensity = 0.35, Size = 24, Threshold = 1.6 })
-	ensure("SunRaysEffect", { Intensity = 0.04, Spread = 0.8 })
-	ensure("ColorCorrectionEffect", { Brightness = 0.02, Contrast = 0.06, Saturation = 0.12 })
+	ensure("Sky", { SunAngularSize = 12, StarCount = 0 })
+	ensure("BloomEffect", { Intensity = 0.4, Size = 24, Threshold = 1.4 })
+	ensure("SunRaysEffect", { Intensity = 0.05, Spread = 0.7 })
+	ensure("ColorCorrectionEffect", { Brightness = 0.02, Contrast = 0.1, Saturation = 0.2 })
+	Ground.Setup() -- terrain colours, grass blades, drifting clouds
 end
 
 local function buildWorld(root: Instance, world: Worlds.WorldDef)

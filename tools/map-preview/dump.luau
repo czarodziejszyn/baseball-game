@@ -25,9 +25,19 @@ local env = {
 	} or nil,
 }
 
+local Worlds = require("./Worlds")
 for _, world in RT.workspace.Map:GetChildren() do
 	local parts = {}
-	for _, p in world:GetDescendants() do
+	local def = Worlds.ById[tonumber(string.match(world.Name, "^(%d+)"))]
+	local originX = Worlds.GetOrigin(def.Id).X
+	local sources = world:GetDescendants()
+	-- terrain fills that belong to this world (within 450 studs of its middle)
+	for _, p in RT.workspace.TerrainPreview:GetChildren() do
+		if math.abs(p.CFrame.Position.X - originX) < 450 then
+			table.insert(sources, p)
+		end
+	end
+	for _, p in sources do
 		if p:IsA("BasePart") and p.Transparency < 0.98 then
 			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = p.CFrame:GetComponents()
 			local shape = "Block"
@@ -49,7 +59,5 @@ for _, world in RT.workspace.Map:GetChildren() do
 			})
 		end
 	end
-	local Worlds = require("./Worlds")
-	local def = Worlds.ById[tonumber(string.match(world.Name, "^(%d+)"))]
 	print(serde.encode("json", { world = world.Name, env = env, wallZ = Worlds.GetWallZ(def), parts = parts }))
 end

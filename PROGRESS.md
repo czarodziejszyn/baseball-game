@@ -113,14 +113,24 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
       walls on its edges (MapBuilder `buildBoundary`, CanQuery off so camera / rays ignore them), and
       `server/BoundaryService.luau` puts anyone outside it (6 studs leeway) or below the ground back
       on their plate twice a second. The scenery (houses, stands, trees) is look-only now.
-   b) Visual overhaul, style chosen: **"bright toy world"** - first pass DONE (not yet seen in game):
-      `MapBuilder/Toy.luau` runs after each world is built: every part -> SmoothPlastic, colours pushed
-      to candy (greys / beiges -> pastel candy by a stable hash, strong colours brighter; the field keeps
-      the candy `Worlds.Theme` colours), plus clouds, gumdrop bushes, balloon bunches behind the lobby
-      and a rainbow arch behind the end wall; brighter lighting with a pastel pink haze. Trees are
-      lollipops (striped trunk + glossy ball crown), poplars are candy stacks, zone signs take the
-      colour of the zone's rarest pet. Check with `tools/map-preview`. Next: user feedback per world,
-      then more hand-made detail where it's still plain (the long Sandlot / Stadium outfields).
+   b) Visual overhaul. The "bright toy world" candy pass was REJECTED by the user ("don't make worlds look
+      like candy ... realistic but also colourful, not pink houses with sugar rooftops") and removed.
+      Direction now: **realistic but colourful** (like well-lit modern Roblox games). Done (2026-12-30,
+      not yet seen in game):
+      - Future lighting (default.project.json -> Lighting.Technology), bright clear daylight, light-blue
+        haze, +saturation/contrast, real drifting Clouds; terrain colours + grass blades (`MapBuilder/
+        Ground.luau`).
+      - Terrain replaces the flat outer-ground plates; every world has hills with forests (or mesas) on
+        the horizon (`horizon` in Themes.luau).
+      - Backyard: vivid natural house colours, shutters / trim / porches, shingle roofs, yard details
+        (trampoline, pool, picnic tables, hedges, flower beds), a street with lamps and parked cars and
+        a second row of (simpler) houses, a pond.
+      - Sandlot: grass / sand patches, red-rock mesas, coloured shipping containers, school bus, mural wall.
+      - Stadium: bright blue seats, multicolour crowd blocks the whole way down, flags, parking with cars,
+        tree rows, a city skyline.
+      Parts: Backyard ~4800, Sandlot ~1400, Stadium ~5400 (was ~2100 / 1300 / 2500) - watch on phones.
+      Next: the user's screenshots from the real game (the preview has no materials / terrain detail).
+
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
    rebirth (permanent multiplier), global leaderboards on boards in each world.
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,

@@ -64,7 +64,7 @@ You can also set `Config.StudioGiveAllPasses = true`.
 | `src/server/ShopService.luau` | Bats, balls, world unlock/travel |
 | `src/server/IncomeService.luau` | Cash per second + offline earnings |
 | `src/server/DataService.luau` | Saving/loading |
-| `src/server/MapBuilder.luau` | Generates each world's field from `Worlds.luau` |
+| `src/server/MapBuilder/` | Generates each world: field (`init.luau`), scenery (`Themes.luau`, `Props.luau`), terrain + lighting (`Ground.luau`), ball machines (`Dispensers.luau`) |
 | `src/client/SwingController.luau` | The 3-click swing UI |
 | `src/client/BallRenderer.luau` | Ball flight, follow camera, bat swing |
 | `src/client/PetFollower.luau` | Pets following players |
