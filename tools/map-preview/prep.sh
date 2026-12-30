@@ -22,7 +22,7 @@ for f in Worlds Pets Format Config; do
   { printf '%s' "$HDR"; fix ../../src/shared/$f.luau; } > build/$f.luau
 done
 { printf '%s' "$HDR"; fix ../../src/server/MapBuilder/init.luau; } > build/MapBuilder.luau
-for f in Props Themes Dispensers Toy; do
+for f in Props Themes Dispensers; do
   { printf '%s' "$HDR"; fix ../../src/server/MapBuilder/$f.luau; } > build/$f.luau
 done
 cp rt.luau dump.luau build/

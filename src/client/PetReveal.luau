@@ -5,7 +5,7 @@
 	  2) It wobbles from its base, more times for rarer pets; light in the rarity colour leaks out of the
 	     seam and gets brighter with every shake.
 	  3) It pops: the lid flies up and flips back, the base drops away, a flash and confetti.
-	  4) The 3D pet pops out on a little pedestal and turns slowly; Legendary+ get twinkling sparkles.
+	  4) The 3D pet pops out above a soft ground shadow and turns slowly; Legendary+ get twinkling sparkles.
 	  5) A name card (like the Pets panel cards) slides up: name, rarity, income, NEW DISCOVERY ribbon.
 	Everything is plain shapes (no font symbols), so it looks the same on every device.
 	Reveals are queued; if several are waiting (e.g. fast swings), they play faster.
@@ -348,24 +348,16 @@ local function play(item, fast: boolean)
 	if item.NewDiscovery then
 		Sounds.Play("NewDiscovery")
 	end
+	-- a soft shadow on the ground under the pet (no outline, so it never looks like a text box)
 	local pedestal = UI.new("Frame", {
-		Name = "Pedestal",
+		Name = "GroundShadow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, CY + 72),
-		Size = UDim2.fromOffset(170, 40),
-		BackgroundColor3 = rarityColor,
+		Position = UDim2.fromOffset(CX, CY + 78),
+		Size = UDim2.fromOffset(150, 26),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.72,
 		ZIndex = 2,
 		Parent = root,
-	}, { UI.round(), UI.border(C.Ink, 4), UI.shade(0.35) })
-	UI.new("Frame", { -- top face of the pedestal
-		Name = "Top",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 3),
-		Size = UDim2.new(1, -16, 0, 20),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.55,
-		ZIndex = 2,
-		Parent = pedestal,
 	}, { UI.round() })
 	local pedestalScale = UI.new("UIScale", { Scale = 0, Parent = pedestal })
 	tween(pedestalScale, 0.25 * speed, { Scale = 1 }, Enum.EasingStyle.Back)

@@ -210,14 +210,15 @@ function Hud.Start()
 		UI.scaled(toggles)
 	end
 	local function soundToggle(icon: string, groups: { string }, order: number)
-		local button
+		local button, iconLabel
 		local function paint()
 			local on = Sounds.IsGroupEnabled(groups[1])
-			button.Text = if on then icon else "🔇"
+			iconLabel.Text = if on then icon else "🔇"
 			button.BackgroundColor3 = if on then C.Blue else C.Grey
 		end
 		button = UI.button({
 			Size = UDim2.fromOffset(if touch then 64 else 37, if touch then 64 else 37),
+			Text = "",
 			LayoutOrder = order,
 			Parent = toggles,
 		}, function()
@@ -227,6 +228,15 @@ function Hud.Start()
 			end
 			paint()
 		end, { Radius = 10, Stroke = 2.5 })
+		-- the emoji gets its own label without an outline (outlined emoji render as blank shapes)
+		iconLabel = UI.label({
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, -1),
+			Size = UDim2.fromScale(0.66, 0.66),
+			ZIndex = 2,
+			Parent = button,
+		})
 		paint()
 	end
 	soundToggle("🎵", { "Music" }, 1)

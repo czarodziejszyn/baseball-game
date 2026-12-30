@@ -18,7 +18,6 @@ local Format = require(Shared.Format)
 local Props = require(script.Props)
 local Dispensers = require(script.Dispensers)
 local Themes = require(script.Themes)
-local Toy = require(script.Toy)
 
 local MapBuilder = {}
 
@@ -205,7 +204,6 @@ local function setupLighting()
 	ensure("BloomEffect", { Intensity = 0.35, Size = 24, Threshold = 1.6 })
 	ensure("SunRaysEffect", { Intensity = 0.04, Spread = 0.8 })
 	ensure("ColorCorrectionEffect", { Brightness = 0.02, Contrast = 0.06, Saturation = 0.12 })
-	Toy.Lighting() -- the toy-world look: brighter, softer, pastel haze
 end
 
 local function buildWorld(root: Instance, world: Worlds.WorldDef)
@@ -385,17 +383,6 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 			sign = sign,
 		})
 	end
-
-	-- The toy-set look: candy colours and smooth plastic everywhere, clouds and gumdrops around
-	Toy.Apply(model)
-	Toy.Decorate({
-		model = model,
-		origin = origin,
-		half = width / 2,
-		wallZ = wallZ,
-		mapLength = mapLength,
-		rng = Random.new(world.Id * 104729),
-	})
 end
 
 -- Invisible walls around the play area (field + batting area): you can see the scenery but not
