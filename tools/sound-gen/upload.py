@@ -51,7 +51,8 @@ def read_ids():
 
 
 def write_ids(ids):
-    with open(IDS_FILE, "w", encoding="utf-8") as f:
+    # newline="\n": same bytes on Windows and Linux (CRLF here caused an add/add merge conflict)
+    with open(IDS_FILE, "w", encoding="utf-8", newline="\n") as f:
         f.write("# Roblox asset IDs of the files in this folder (name = id). Applied by tools/sound-gen/upload.py\n")
         for name in sorted(ids):
             f.write(f"{name} = {ids[name]}\n")

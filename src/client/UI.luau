@@ -114,8 +114,17 @@ function UI.button(props: { [string]: any }, onClick: (() -> ())?): TextButton
 			PaddingRight = UDim.new(0, 6),
 		}),
 	})
-	button.Activated:Connect(function()
+	-- Click sound on press (feels instant); Activated only fires on release. Gamepad presses have
+	-- no MouseButton1Down, so they get the click on Activated instead.
+	local pressedAt = 0
+	button.MouseButton1Down:Connect(function()
+		pressedAt = os.clock()
 		Sounds.Play("Click")
+	end)
+	button.Activated:Connect(function()
+		if os.clock() - pressedAt > 1 then
+			Sounds.Play("Click")
+		end
 	end)
 	if onClick then
 		button.Activated:Connect(onClick)
