@@ -89,6 +89,9 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
 
 ### Unverified in game / watch list
+- Sounds play in game once the place is **published** by the same owner as the audio (unpublished
+  Baseplate = silent). User reported sounds a bit late in Studio: fixed by preloading all sounds at start,
+  pooling 2D one-shots (no new Sound per play) and playing UI clicks on press. Not yet re-checked by the user.
 - Sounds: the generated files were never listened to (checked only by numbers and spectrograms:
   levels, no clicks, seamless loops). `upload.py` is tested only against a fake server.
 - Sounds: never heard in game yet. Other players' hits and all landings are 3D (heard up to 250 studs

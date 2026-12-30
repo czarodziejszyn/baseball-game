@@ -19,6 +19,10 @@
 	  Looped  optional, for music / ambience / sounds that follow a flying ball
 	  Gap     optional minimum seconds between two plays (stops spam, e.g. UI clicks)
 
+	Timing: every sound is preloaded when the game starts, and 2D one-shots play from a small pool of
+	ready Sound objects (no new object + no download at the moment of the hit), so they start right
+	on the action.
+
 	Playing:
 	  Sounds.Play(name)                              -- 2D, heard the same everywhere
 	  Sounds.Play(name, { At = position })           -- 3D at a point in the world (quieter further away)
@@ -123,7 +127,7 @@ local LIBRARY: { [string]: SoundDef } = {
 	MusicStadium2   = { Id = "rbxassetid://82266108490775", Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
 	MusicStadium3   = { Id = "rbxassetid://113910545421856", Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
 	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
-	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- kids playing far away, cicadas
+	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- breeze, trees, birds, distant bat knocks
 	AmbientStadium  = { Id = "rbxassetid://97384761646574", Volume = 0.4,  Group = "Ambient", Looped = true }, -- crowd murmur
 }
 
@@ -149,6 +153,9 @@ local MUSIC_GAP = 3 -- seconds of quiet between two tracks
 local musicToken = 0 -- bumped on every world change, so a finished track from the old world doesn't queue the next
 local musicSound: Sound? = nil
 local lastTrack: string? = nil
+local POOL_SIZE = 4 -- ready copies per 2D one-shot, so overlapping plays (fast clicks, several hits) work
+local pools: { [string]: { Sound } } = {}
+local poolNext: { [string]: number } = {}
 
 Sounds.Library = LIBRARY
 
@@ -178,21 +185,50 @@ local function getFolder(): Folder
 	return folder :: Folder
 end
 
-local function makeSound(def: SoundDef, options: { Volume: number?, Pitch: number? }?): Sound
-	local sound = Instance.new("Sound")
-	sound.SoundId = def.Id
+-- Applies per-play volume / pitch (incl. the random Vary) to a sound.
+local function tune(sound: Sound, def: SoundDef, options: { Volume: number?, Pitch: number? }?)
 	sound.Volume = def.Volume * (options and options.Volume or 1)
 	local pitch = (def.Pitch or 1) * (options and options.Pitch or 1)
 	if def.Vary then
 		pitch *= 1 + (math.random() * 2 - 1) * def.Vary
 	end
 	sound.PlaybackSpeed = pitch
+end
+
+local function makeSound(def: SoundDef, options: { Volume: number?, Pitch: number? }?): Sound
+	local sound = Instance.new("Sound")
+	sound.SoundId = def.Id
+	tune(sound, def, options)
 	sound.Looped = def.Looped == true
 	sound.SoundGroup = getGroup(def.Group)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 20
 	sound.RollOffMaxDistance = MAX_3D_DISTANCE
 	return sound
+end
+
+-- A ready 2D copy of a one-shot: a free one from the pool, or the one that started longest ago.
+local function pooled(name: string, def: SoundDef): Sound
+	local pool = pools[name]
+	if not pool then
+		pool = {}
+		pools[name] = pool
+	end
+	for _, sound in pool do
+		if not sound.IsPlaying then
+			return sound
+		end
+	end
+	if #pool < POOL_SIZE then
+		local sound = makeSound(def)
+		sound.Name = name
+		sound.Parent = SoundService
+		table.insert(pool, sound)
+		return sound
+	end
+	local i = (poolNext[name] or 0) % #pool + 1
+	poolNext[name] = i
+	return pool[i]
 end
 
 export type PlayOptions = {
@@ -219,6 +255,15 @@ function Sounds.Play(name: string, options: PlayOptions?): Sound?
 		return nil
 	end
 	lastPlayed[name] = now
+
+	local is3D = options ~= nil and (options.At ~= nil or options.Attach ~= nil)
+	if not is3D and not def.Looped then
+		local sound = pooled(name, def)
+		tune(sound, def, options)
+		sound.TimePosition = 0
+		sound:Play()
+		return sound -- pooled: callers must not destroy it
+	end
 
 	local sound = makeSound(def, options)
 	local holder: Instance
@@ -390,13 +435,20 @@ function Sounds.Start()
 				)
 			)
 		end
-		task.spawn(Sounds.CheckLoading)
 	end
+	task.spawn(Sounds.Preload)
 end
 
--- Studio check: tries to load every sound and prints one report, so silent sounds aren't a mystery.
+-- Loads every sound up front (so nothing has to download at the moment it should play) and fills the
+-- 2D pools. In Studio it also prints one report, so silent sounds aren't a mystery.
 -- (Roblox also prints its own "Failed to load sound ..." line with the exact reason above it.)
-function Sounds.CheckLoading()
+function Sounds.Preload()
+	-- one ready copy of every 2D one-shot, so even the first play comes from the pool
+	for name, def in LIBRARY do
+		if hasId(def) and not def.Looped and def.Group ~= "Music" then
+			pooled(name, def)
+		end
+	end
 	local byId: { [string]: string } = {}
 	local ids = {}
 	for name, def in LIBRARY do
@@ -420,7 +472,10 @@ function Sounds.CheckLoading()
 		end)
 	end)
 	if not success then
-		warn("[Sounds] could not check the sounds: " .. tostring(err))
+		warn("[Sounds] could not preload the sounds: " .. tostring(err))
+		return
+	end
+	if not RunService:IsStudio() then
 		return
 	end
 	if #failed == 0 then
