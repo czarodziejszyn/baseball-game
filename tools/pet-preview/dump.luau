@@ -7,10 +7,12 @@ local ids = {}
 for id in Pets.ById do
 	table.insert(ids, id)
 end
+-- `lune run dump.luau noeffects`: the bare pets, without rarity rings / orbs (for promo art)
+local NO_EFFECTS = (require("@lune/process").args[1] == "noeffects")
 table.sort(ids)
 for _, id in ids do
 	local def = Pets.ById[id]
-	local model = PetModels.Build(def, { effects = true })
+	local model = PetModels.Build(def, { effects = not NO_EFFECTS })
 	local parts = {}
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p.Transparency < 1 then

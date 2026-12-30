@@ -228,6 +228,7 @@ def views(world_name, origin_x, length):
         "overview": (o + [-260, 190, -170], o + [0, 0, 260], 55),
         "side": (o + [230, 45, 60], o + [0, 5, 130], 60),
         "machine": (o + [12, 6, -4], o + [0, 3, 16], 50),  # close-up of the middle plates' dispensers
+        "hero": (o + [-34, 16, -44], o + [14, 4, 160], 62),  # promo shot: over the plates, down the field
     }
 
 
@@ -238,6 +239,11 @@ def main():
     if "--size" in args:
         i = args.index("--size")
         size = tuple(int(v) for v in args[i + 1].split("x"))
+        del args[i:i + 2]
+    only_views = None
+    if "--views" in args:
+        i = args.index("--views")
+        only_views = args[i + 1].split(",")
         del args[i:i + 2]
     if "--world" in args:
         i = args.index("--world")
@@ -260,6 +266,8 @@ def main():
         haze = 0.0011 * (atmo.get("density", 0.3) / 0.3)
         wall_z = world.get("wallZ", 600)
         for name, (pos, look, fov) in views(world["world"], origin_x, wall_z).items():
+            if only_views and name not in only_views:
+                continue
             cam = Camera(pos, look, fov, *size)
             img = render(world, cam, sky_top, sky_bottom, [-0.45, 0.85, -0.35], haze)
             path = os.path.join(out, f"{world['world']}-{name}.png")

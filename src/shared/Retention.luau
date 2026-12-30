@@ -40,6 +40,7 @@ Retention.IndexBonusPerWorld = 0.1
 export type QuestKind = {
 	Id: string,
 	Text: string, -- %s = target (formatted by the client)
+	Icon: string, -- shown on the quest's row
 	Targets: { number }?, -- fixed targets (easy, hard)
 	WorldShare: { number }?, -- target = this share of the world's end-wall distance (feet)
 	Rarity: string?,
@@ -47,12 +48,20 @@ export type QuestKind = {
 	MinCash: number,
 }
 Retention.QuestKinds = {
-	{ Id = "Swings", Text = "Swing %s times", Targets = { 15, 30 }, Minutes = 5, MinCash = 300 },
-	{ Id = "Perfects", Text = "Get %s PERFECT hits", Targets = { 3, 6 }, Minutes = 8, MinCash = 500 },
-	{ Id = "Distance", Text = "Hit a ball %s", WorldShare = { 0.25, 0.45 }, Minutes = 8, MinCash = 500 },
-	{ Id = "Pets", Text = "Find %s pets", Targets = { 10, 20 }, Minutes = 6, MinCash = 400 },
+	{ Id = "Swings", Icon = "⚾", Text = "Swing %s times", Targets = { 15, 30 }, Minutes = 5, MinCash = 300 },
+	{ Id = "Perfects", Icon = "⭐", Text = "Get %s PERFECT hits", Targets = { 3, 6 }, Minutes = 8, MinCash = 500 },
+	{
+		Id = "Distance",
+		Icon = "📏",
+		Text = "Hit a ball %s",
+		WorldShare = { 0.25, 0.45 },
+		Minutes = 8,
+		MinCash = 500,
+	},
+	{ Id = "Pets", Icon = "🐾", Text = "Find %s pets", Targets = { 10, 20 }, Minutes = 6, MinCash = 400 },
 	{
 		Id = "RarePet",
+		Icon = "💎",
 		Text = "Find a Rare (or better) pet",
 		Targets = { 1 },
 		Rarity = "Rare",
@@ -61,13 +70,14 @@ Retention.QuestKinds = {
 	},
 	{
 		Id = "EpicPet",
+		Icon = "🔮",
 		Text = "Find an Epic (or better) pet",
 		Targets = { 1 },
 		Rarity = "Epic",
 		Minutes = 14,
 		MinCash = 1500,
 	},
-	{ Id = "Sell", Text = "Sell %s pets", Targets = { 5, 12 }, Minutes = 4, MinCash = 300 },
+	{ Id = "Sell", Icon = "💰", Text = "Sell %s pets", Targets = { 5, 12 }, Minutes = 4, MinCash = 300 },
 } :: { QuestKind }
 
 Retention.QuestKindById = {} :: { [string]: QuestKind }

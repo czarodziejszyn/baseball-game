@@ -85,6 +85,8 @@ local function defaultData()
 		Boosts = { LuckUntil = 0 },
 		-- Robux purchases already handled (receipt id -> true), so a retried receipt never pays twice
 		Receipts = {},
+		-- the first-time guide (client/Tutorial.luau) has been finished or skipped
+		TutorialDone = false,
 	}
 end
 
@@ -162,6 +164,9 @@ function DataService.Load(player: Player)
 		-- brand new player (the fresh record only holds our lock)
 		data = defaultData()
 	else
+		if data.TutorialDone == nil then
+			data.TutorialDone = true -- saved before the tutorial existed: not a first-timer
+		end
 		reconcile(data, defaultData())
 	end
 	data._Lock = nil -- kept in the store only

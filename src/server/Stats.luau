@@ -140,6 +140,7 @@ function Stats.BuildSnapshot(player: Player)
 		RebirthCost = Retention.RebirthCost(data.Rebirths),
 		IndexComplete = Retention.CompletedIndexWorlds(data.PetIndex),
 		LuckBoostLeft = math.max(0, data.Boosts.LuckUntil - os.time()),
+		TutorialDone = data.TutorialDone == true,
 	}
 end
 

@@ -415,6 +415,11 @@ local function run()
 	playing = false
 end
 
+-- True while a reveal is playing or queued.
+function PetReveal.IsBusy(): boolean
+	return playing or #queue > 0
+end
+
 -- petResult = the `Pet` table from a hit result (PetId, Sold, Equipped, NewDiscovery...)
 function PetReveal.Show(petResult)
 	if not petResult or petResult.Sold then

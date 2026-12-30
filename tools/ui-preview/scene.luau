@@ -2,9 +2,11 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, index, quests, daily, worlds, zones, store, store_products, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
+	Scenes: hud, shop, shop_balls, pets, index, quests, daily, worlds, zones, store, store_products, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal,
+	tut_swing, tut_power, tut_aimUp, tut_pets, tut_shop, tut_daily, tut_done (first-time guide; two passes for real positions)
 ]]
 
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
@@ -251,6 +253,47 @@ elseif scene == "swing" or scene == "swing_aim" then
 				d.Position = roblox.UDim2.fromScale(0.63, 0.5)
 			end
 		end
+	end
+end
+
+-- The first-time guide, stopped at a step: tut_swing, tut_power, tut_aimUp, tut_pets, tut_shop, tut_daily, tut_done
+local tutStep = scene:match("^tut_(%a+)")
+if tutStep then
+	if tutStep == "power" or tutStep == "aimUp" then
+		local SwingController = rt.require(rt.client.SwingController)
+		SwingController.StartSwing()
+		if tutStep == "aimUp" then
+			for _, d in rt.playerGui:GetDescendants() do
+				if d.Name == "Fill" then
+					d.Size = roblox.UDim2.fromScale(1, 0.9)
+				elseif d.Name == "HorizontalAim" then
+					d.Visible = true
+					d.Position = roblox.UDim2.fromScale(0.5, 0.3)
+				end
+			end
+		end
+	end
+	local Tutorial = rt.require(rt.client.Tutorial)
+	Tutorial.PreviewStep(tutStep)
+	-- second pass (render_all.sh): real screen rects from the first render, so the pointer lands right
+	local rectsFile = process.env.RECTS
+	if rectsFile and fs.isFile(rectsFile) then
+		local rects = serde.decode("json", fs.readFile(rectsFile))
+		local function walk(inst, path)
+			local r = rects[path]
+			if r and inst:IsA("GuiBase2d") then
+				inst.AbsolutePosition = roblox.Vector2.new(r[1], r[2])
+				inst.AbsoluteSize = roblox.Vector2.new(r[3], r[4])
+			end
+			for _, c in inst:GetChildren() do
+				walk(c, path .. "/" .. c.Name)
+			end
+		end
+		-- (all rects are whole-screen pixels, ScreenGuis included, like Roblox's shared Absolute space)
+		for _, g in rt.playerGui:GetChildren() do
+			walk(g, g.Name)
+		end
+		Tutorial.PreviewStep(tutStep)
 	end
 end
 

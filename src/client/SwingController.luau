@@ -65,6 +65,19 @@ local beforeSwing: (() -> string?)? = nil
 local busyUntil = 0 -- no new swing until the previous ball has landed
 local lastBusyHint = 0
 
+-- Listeners for the first-time guide (Tutorial.luau): ("stage", 1..3), ("cancel"), ("landed", result).
+local listeners: { (string, any?) -> () } = {}
+local function emit(kind: string, info: any?)
+	for _, fn in listeners do
+		task.spawn(fn, kind, info)
+	end
+end
+function SwingController.OnEvent(fn: (string, any?) -> ())
+	table.insert(listeners, fn)
+end
+-- The swing UI's power bar and ball (the guide points at them).
+SwingController.Elements = {} :: { PowerBar: Frame?, Ball: Frame? }
+
 ----------------------------------------------------------------------
 -- Movement lock (the batter has to stay on the spot for the swing to line up with the ball)
 ----------------------------------------------------------------------
@@ -204,6 +217,7 @@ local function buildGui()
 		ZIndex = 3,
 		Parent = container,
 	}, { UI.corner(14), UI.border(C.Ink, 4) })
+	SwingController.Elements.PowerBar = bar
 	local well = UI.new("Frame", {
 		Name = "Well",
 		Position = UDim2.fromOffset(6, 6),
@@ -315,6 +329,7 @@ local function buildGui()
 			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 210, 204)),
 		}),
 	})
+	SwingController.Elements.Ball = ballFrame
 	-- Stitches: two seams curving in from the sides, drawn as short red dashes across the seam.
 	local R = BALL_SIZE / 2
 	for _, side in { -1, 1 } do
@@ -521,6 +536,9 @@ local function onLanding(result, manual: boolean)
 		if worthShowing then
 			PetReveal.Show(result.Pet)
 		end
+		if manual then
+			emit("landed", result)
+		end
 	end)
 end
 
@@ -585,6 +603,7 @@ local function finishSwing()
 		BatterAnimator.Reset(player.Character)
 		BallRenderer.EndBattingCamera()
 		unlockMovement()
+		emit("cancel")
 	else
 		-- Stay on the spot until the bat has met the ball and the follow-through is done
 		unlockAfter(Config.Swing.ContactDelay + Config.Swing.PerfectHitStop + 1)
@@ -638,6 +657,7 @@ local function onClick()
 		finishSwing()
 	else
 		stageLabel.Text = STAGE_TEXT[stage]
+		emit("stage", stage)
 	end
 end
 
@@ -718,6 +738,7 @@ function SwingController.StartSwing()
 	container.Visible = true
 	overlay.Visible = true
 	Sounds.Play("SwingReady")
+	emit("stage", 1)
 
 	cancelButton.Visible = true
 	ContextActionService:BindActionAtPriority("SwingCancel", function(_, inputState)
@@ -749,6 +770,7 @@ function SwingController.CancelSwing(message: string?)
 	BallRenderer.EndBattingCamera()
 	unlockMovement()
 	Notifications.Show(message or "Swing cancelled", "Info")
+	emit("cancel")
 	task.spawn(function()
 		Remotes.Action:InvokeServer("CancelSwing")
 	end)

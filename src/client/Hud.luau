@@ -18,6 +18,7 @@ local Panels = require(script.Parent.Panels)
 local SwingController = require(script.Parent.SwingController)
 local Notifications = require(script.Parent.Notifications)
 local Sounds = require(script.Parent.Sounds)
+local Tutorial = require(script.Parent.Tutorial)
 
 local Hud = {}
 
@@ -380,7 +381,8 @@ function Hud.Start()
 			tickLuck()
 		end
 		-- the daily reward pops up by itself once per session when it's ready
-		if not dailyShown and s.Daily and s.Daily.CanClaim and not Panels.IsOpen() then
+		-- (not during the first-time guide: it points at the Daily tile itself at the end)
+		if not dailyShown and s.TutorialDone ~= false and s.Daily and s.Daily.CanClaim and not Panels.IsOpen() then
 			dailyShown = true
 			task.delay(2, function()
 				if not Panels.IsOpen() then
@@ -413,6 +415,8 @@ function Hud.Start()
 		end
 		return nil
 	end)
+	-- The first-time guide points at these
+	Tutorial.Start({ Swing = swingButton, Tiles = tiles })
 end
 
 return Hud

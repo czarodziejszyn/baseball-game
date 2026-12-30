@@ -1,4 +1,5 @@
-"""The music: three original tracks per world (Backyard = chill, Sandlot = playful, Stadium = exciting).
+"""The music: three original tracks per world (Backyard = chill, Sandlot = playful, Stadium = exciting,
+Beach = sunny / tropical).
 Each is a finished ~1.5 minute piece with an intro and an ending; the game plays a world's tracks one
 after another in shuffled order.
 
@@ -796,3 +797,194 @@ def MusicStadium3(rng):
                 play_mel(s, i_synth_pluck, lead, bar - 4, 0.8, 0.4, 0.1, 0.5)
     return s.render_track(1.6, 7000)
 
+
+
+# ====================================================================== BEACH: sunny, tropical
+
+
+def i_steelpan(f, d, v, rng):
+    """Steel drum: a bright 'ping' with near-harmonic partials (fundamental, octave, twelfth) and a
+    slight shimmer, ringing out."""
+    dec = 0.9 * (440 / f) ** 0.3
+    x = modes(dec * 3 + 0.1, [f, f * 2.0, f * 3.01, f * 4.03], [dec, dec * 0.55, dec * 0.3, dec * 0.12], [1, 0.55, 0.28, 0.1], rng, 0.002)
+    t = np.arange(len(x)) / SR
+    x *= 1 + 0.06 * np.sin(2 * np.pi * 5.5 * t)  # shimmer
+    x[: n_of(0.006)] += bandpass(noise(0.006, rng), 2000, 6000) * 0.3 * v
+    return lowpass(x, 7000) * 0.8
+
+
+def tremolo(s, inst, notes, bar, vel=0.8, gain=0.4, pan_pos=0.0, verb=0.5, step=0.25):
+    """Surf-guitar tremolo picking: every note re-picked every `step` beats."""
+    for beat, length, m in notes:
+        k = 0.0
+        while k < length - 1e-6:
+            s.note(inst, m, bar * 4 + beat + k, step * 1.3, vel * humanize(s.rng, 0.12) * (1.0 if k == 0 else 0.8), gain, pan_pos, verb)
+            k += step
+
+
+@song
+def MusicBeach1(rng):
+    """Island Breeze - steel pan melody over a relaxed reggae one-drop, ukulele skank (D major, 96 bpm)."""
+    s = Song(96, 32, rng)
+    A = bars_of("D A Bm G")
+    B = bars_of("Em A D Bm")
+    B2 = bars_of("G A D D")
+    form = [("intro", A), ("a1", A), ("a2", A), ("b1", B), ("b2", B2), ("a1m", A), ("a2", A), ("outro", bars_of("G A D D"))]
+    mels = {
+        "a1": mel("F#5:1 A5:.5 F#5:.5 E5:1 D5 | E5:1.5 C#5:.5 A4:2 | B4:1 D5:.5 F#5:.5 E5:1 D5 | B4:1.5 A4:.5 G4:1 B4"),
+        "a2": mel("F#5:1 A5:.5 B5:.5 A5:1 F#5 | E5:1.5 G5:.5 E5:1 C#5 | D5:1 F#5:.5 B5:.5 A5:1 F#5 | G5:1.5 F#5:.5 E5:1 D5"),
+        "b1": mel("G5:1.5 E5:.5 B4:2 | A4:1 C#5 E5 A5 | F#5:1.5 E5:.5 D5:2 | D5:1 F#5 B5:2"),
+        "b2": mel("B5:1.5 A5:.5 G5:1 D5 | C#5:1 E5 A5 G5 | F#5:3 E5:1 | D5:4"),
+    }
+    mels["a1m"] = mels["a1"]
+    bar = 0
+    for name, chords in form:
+        for i, c in enumerate(chords):
+            notes, root, ivs = chord(c, 66)
+            end = name == "outro" and i >= 2
+            if end:
+                if i == 2:
+                    strum(s, i_uke, notes + [notes[0] + 12], bar * 4, 7, 0.8, 0.35, spread=0.05)
+                    s.note(i_bass, root, bar * 4, 6, 0.8, 0.85, 0, 0.03)
+                    s.note(i_steelpan, notes[0] + 12, bar * 4, 4, 0.7, 0.35, 0.15, 0.45)
+                bar += 1
+                continue
+            # the skank: short chords on the offbeats
+            for beat in (0.5, 1.5, 2.5, 3.5):
+                strum(s, i_uke, notes, bar * 4 + beat, 0.3, 0.6, 0.22, up=True, spread=0.008, pan_pos=-0.2)
+            # bass: root, a walk up to the fifth
+            s.note(i_bass, root, bar * 4, 1.4, 0.85, 0.9, 0, 0.03)
+            s.note(i_bass, root + 7, bar * 4 + 1.5, 0.5, 0.6, 0.9, 0, 0.03)
+            s.note(i_bass, root + 12, bar * 4 + 2, 0.9, 0.7, 0.9, 0, 0.03)
+            s.note(i_bass, root + 7, bar * 4 + 3, 0.9, 0.65, 0.9, 0, 0.03)
+            if name != "intro" or i >= 2:
+                drums(s, bar, {"k": "........x.......", "r": "........x.......", "h": "x.o.x.o.x.o.x.o.", "z": "..o...o...o...o."}, swing=0.3, vel=0.9)
+            bar += 1
+        if name in mels:
+            start = bar - 4
+            play_mel(s, i_steelpan, mels[name], start, 0.85, 0.5, 0.15, 0.4)
+            if name == "a1m":
+                play_mel(s, i_marimba, [(b, l, m - 12) for b, l, m in mels["a1"]], start, 0.6, 0.3, -0.3, 0.35)
+        if name == "intro":
+            play_mel(s, i_steelpan, mel("r:8 A5:.5 F#5 D5:1 r:2 | r:2 A5:.5 B5 A5:1"), bar - 4, 0.6, 0.35, 0.2, 0.5)
+    return s.render_track(1.6, 6000)
+
+
+@song
+def MusicBeach2(rng):
+    """Surf Rider - tremolo-picked surf guitar drenched in spring reverb, driving drums (E minor, 140 bpm)."""
+    s = Song(140, 40, rng)
+    A = bars_of("Em Em C B7")
+    B = bars_of("Am Am Em Em")
+    C = bars_of("C D Em Em")
+    form = [("intro", A), ("v1", A), ("v2", A), ("b", B), ("c", C), ("break", A), ("v1", A), ("v2", A), ("b", B), ("outro", bars_of("Em C B7 Em"))]
+    mels = {
+        "v1": mel("E5:1 G5 B5:2 | A5:1 G5 F#5 E5 | G5:2 E5:1 C5 | D#5:2 B4:2"),
+        "v2": mel("E5:1 G5 B5:1.5 A5:.5 | G5:1 F#5 E5 D5 | E5:2 G5:1 C6 | B5:4"),
+        "b": mel("A5:2 C6:1 B5 | A5:1 G5 E5 C5 | B4:2 E5:1 G5 | B5:4"),
+        "c": mel("C5:1 E5 G5 C6 | D6:1 A5 F#5 D5 | E5:2 B5:2 | E5:4"),
+    }
+    bar = 0
+    for name, chords in form:
+        for i, c in enumerate(chords):
+            notes, root, ivs = chord(c, 60)
+            end = name == "outro" and i == 3
+            if end:
+                strum(s, i_jangle, notes + [notes[0] + 12], bar * 4, 6, 0.9, 0.4, spread=0.03, verb=0.6)
+                s.note(i_bass, root, bar * 4, 4, 0.9, 0.9, 0, 0.03)
+                s.hit(d_crash, bar * 4, 0.9, 0.4, -0.3, 0.3)
+                s.hit(d_kick_big, bar * 4, 0.9, 0.9)
+                bar += 1
+                continue
+            # rhythm guitar: chord stabs on 1 and the "and" of 2, answered on 4
+            strum(s, i_jangle, notes, bar * 4, 0.8, 0.7, 0.2, spread=0.012, verb=0.45, pan_pos=-0.35)
+            strum(s, i_jangle, notes, bar * 4 + 1.5, 0.5, 0.55, 0.16, up=True, spread=0.01, verb=0.45, pan_pos=-0.35)
+            strum(s, i_jangle, notes, bar * 4 + 3, 0.6, 0.6, 0.18, spread=0.012, verb=0.45, pan_pos=-0.35)
+            # driving bass eighths
+            for k in range(8):
+                m = root + (12 if k in (3, 7) else 7 if k == 5 else 0)
+                s.note(i_bass, m, bar * 4 + k * 0.5, 0.45, 0.75 if k % 2 else 0.9, 0.85, 0, 0.02)
+            if name == "intro" and i < 2:
+                pass
+            elif name == "break":
+                drums(s, bar, {"t": "x.x.x.x.x.x.x.x.", "K": "x.......x......."}, vel=0.9)
+                if i == 3:
+                    for k, p in enumerate((180, 150, 120, 100)):
+                        s.hit(d_tom, bar * 4 + 2 + k * 0.5, 0.9, 0.45, -0.2 + k * 0.15, 0.25, pitch=p)
+            else:
+                drums(s, bar, {"K": "x.x...x.x.x...x.", "S": "....x.......x...", "h": "x.x.x.x.x.x.x.x."}, vel=0.95)
+                if i == 3:
+                    for k, p in enumerate((200, 170, 140, 110)):
+                        s.hit(d_tom, bar * 4 + 3 + k * 0.25, 0.85, 0.4, -0.3 + k * 0.2, 0.25, pitch=p)
+            if i == 0 and name in ("v1", "b", "c"):
+                s.hit(d_crash, bar * 4, 0.8, 0.3, -0.3, 0.3)
+            bar += 1
+        if name in mels:
+            tremolo(s, i_jangle, mels[name], bar - 4, 0.85, 0.42, 0.25, 0.7)
+        if name == "break":
+            play_mel(s, i_organ, mel("B4:4 | B4:4 | C5:4 | D#5:4"), bar - 4, 0.6, 0.16, 0.2, 0.4)
+    return s.render_track(2.2, 6500)
+
+
+@song
+def MusicBeach3(rng):
+    """Sunset Tiki - tropical house: steel pan hook, offbeat marimba, ukulele, pumping pads, four on the
+    floor (F major, 108 bpm)."""
+    s = Song(108, 40, rng)
+    A = bars_of("Dm Bb F C")
+    form = [("intro", False), ("build", False), ("drop1", True), ("drop2", True), ("break1", False), ("break2", False),
+            ("build", False), ("drop1", True), ("drop2", True), ("outro", False)]
+    hooks = {
+        "drop1": mel("A5:1.5 F5:.5 D5:1 F5 | D5:1.5 F5:.5 Bb5:1 A5 | A5:1.5 G5:.5 F5:1 C5 | E5:1 G5 E5 C5"),
+        "drop2": mel("D6:1.5 C6:.5 A5:1 F5 | F5:1.5 D5:.5 Bb4:1 D5 | C5:1 F5 A5 C6 | C6:2 Bb5:1 G5"),
+    }
+    bar = 0
+    for name, full in form:
+        for i, c in enumerate(A):
+            notes, root, ivs = chord(c, 64)
+            if name == "outro" and i == 3:
+                strum(s, i_uke, chord("F", 66)[0] + [65 + 12], bar * 4, 6, 0.8, 0.35, spread=0.05)
+                s.note(i_steelpan, 77, bar * 4, 4, 0.7, 0.35, 0.1, 0.5)
+                s.note(i_bass, 41, bar * 4, 4, 0.8, 0.8, 0, 0.03)
+                bar += 1
+                continue
+            # pumping pad on every section but the intro's first half
+            if not (name == "intro" and i < 2):
+                for k in range(4):
+                    s.duck_on(bar * 4 + k)
+                for m in notes:
+                    s.note(i_strings, m, bar * 4, 4, 0.6, 0.2, 0, 0.3, bus="pump")
+            # offbeat marimba
+            for k in range(4):
+                s.note(i_marimba, notes[(k + i) % len(notes)] + 12, bar * 4 + k + 0.5, 0.4, 0.7, 0.3, 0.3, 0.3)
+            if name.startswith("break"):
+                strum(s, i_uke, notes, bar * 4, 1.5, 0.7, 0.3, spread=0.03, pan_pos=-0.2)
+                strum(s, i_uke, notes, bar * 4 + 2, 1.5, 0.6, 0.26, up=True, spread=0.03, pan_pos=-0.2)
+            if full or name in ("build", "outro"):
+                s.note(i_bass, root, bar * 4, 0.45, 0.85, 0.85, 0, 0.02)
+                for k in (0.5, 1.5, 2.5, 3.5):
+                    s.note(i_bass, root + (12 if k == 2.5 else 0), bar * 4 + k, 0.4, 0.75, 0.85, 0, 0.02)
+            if full:
+                drums(s, bar, {"k": "x...x...x...x...", "c": "....x.......x...", "z": "xoxoxoxoxoxoxoxo", "o": "..x...x...x...x."}, vel=0.9)
+                strum(s, i_uke, notes, bar * 4 + 1.5, 0.3, 0.55, 0.18, up=True, spread=0.008, pan_pos=-0.3)
+                strum(s, i_uke, notes, bar * 4 + 3.5, 0.3, 0.55, 0.18, up=True, spread=0.008, pan_pos=-0.3)
+            elif name == "build":
+                drums(s, bar, {"k": "x...x...x...x...", "z": "x.x.x.x.x.x.x.x."}, vel=0.8)
+                if i == 3:
+                    drums(s, bar, {"c": "x.x.x.x.xxxxxxxx"}, vel=0.7)
+            elif name == "outro":
+                drums(s, bar, {"z": "x.x.x.x.x.x.x.x."}, vel=0.6)
+            bar += 1
+        start = bar - 4
+        if name in hooks:
+            play_mel(s, i_steelpan, hooks[name], start, 0.9, 0.5, 0.1, 0.4)
+            play_mel(s, i_glock, [(b, l, m + 12) for b, l, m in hooks[name]], start, 0.5, 0.1, -0.25, 0.5)
+        if name == "build":
+            riser(s, start + 2, 2, 0.2)
+        if name == "break1":
+            play_mel(s, i_whistle, hooks["drop1"], start, 0.6, 0.22, -0.1, 0.45)
+        if name == "break2":
+            play_mel(s, i_flute, hooks["drop2"], start, 0.6, 0.28, 0.1, 0.45)
+        if name == "intro":
+            play_mel(s, i_steelpan, mel("r:8 | A5:1 F5 D5:2 | C5:1 E5 G5:2"), start, 0.6, 0.3, 0.15, 0.5)
+    return s.render_track(1.6, 6000)

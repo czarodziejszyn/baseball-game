@@ -126,6 +126,9 @@ local LIBRARY: { [string]: SoundDef } = {
 	MusicStadium1   = { Id = "rbxassetid://103950373270206", Volume = 0.3,  Group = "Music" }, -- "Seventh Inning": ballpark organ
 	MusicStadium2   = { Id = "rbxassetid://82266108490775", Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
 	MusicStadium3   = { Id = "rbxassetid://113910545421856", Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
+	MusicBeach1     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Island Breeze": steel pan + reggae, sunny
+	MusicBeach2     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Surf Rider": surf guitar, driving
+	MusicBeach3     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Sunset Tiki": tropical house
 	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
 	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- breeze, trees, birds, distant bat knocks
 	AmbientStadium  = { Id = "rbxassetid://72532877346239", Volume = 0.25, Group = "Ambient", Looped = true }, -- breeze, far crowd air, a clap chant (no voices)
@@ -137,7 +140,11 @@ local MUSIC = {
 	Backyard = { "MusicBackyard1", "MusicBackyard2", "MusicBackyard3" },
 	Sandlot = { "MusicSandlot1", "MusicSandlot2", "MusicSandlot3" },
 	Stadium = { "MusicStadium1", "MusicStadium2", "MusicStadium3" },
-	Beach = { "MusicBackyard2", "MusicSandlot2", "MusicBackyard3" }, -- lo-fi, surf guitar, ukulele
+	Beach = { "MusicBeach1", "MusicBeach2", "MusicBeach3" },
+}
+-- Played instead while none of a world's own tracks has an ID yet (freshly added, not uploaded).
+local MUSIC_FALLBACK = {
+	Beach = { "MusicBackyard2", "MusicSandlot2", "MusicBackyard3" },
 }
 local AMBIENT = {
 	Backyard = "AmbientBackyard",
@@ -353,13 +360,21 @@ end
 -- Picks the next track for a style: random, but not the one that just played (if there is a choice).
 -- Only tracks that have an asset ID count.
 local function pickTrack(style: string): string?
+	local list = MUSIC[style] or {}
+	local anyId = false
+	for _, name in list do
+		anyId = anyId or hasId(LIBRARY[name])
+	end
+	if not anyId and MUSIC_FALLBACK[style] then
+		list = MUSIC_FALLBACK[style]
+	end
 	local choices = {}
-	for _, name in MUSIC[style] or {} do
-		if hasId(LIBRARY[name]) and (name ~= lastTrack or #(MUSIC[style] or {}) == 1) then
+	for _, name in list do
+		if hasId(LIBRARY[name]) and (name ~= lastTrack or #list == 1) then
 			table.insert(choices, name)
 		end
 	end
-	if #choices == 0 and lastTrack and hasId(LIBRARY[lastTrack]) and table.find(MUSIC[style] or {}, lastTrack) then
+	if #choices == 0 and lastTrack and hasId(LIBRARY[lastTrack]) and table.find(list, lastTrack) then
 		table.insert(choices, lastTrack) -- only one track has an ID so far: repeat it
 	end
 	if #choices == 0 then

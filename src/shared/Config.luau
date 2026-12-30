@@ -39,6 +39,7 @@ Config.StudioGiveAllPasses = false
 Config.GamePasses = {
 	DoubleCash = {
 		Id = 2135036144,
+		Icon = "💵", -- until Roblox sends the real picture
 		Name = "2x Cash",
 		Description = "Your pets earn double cash. Forever.",
 		PriceHint = 299,
@@ -46,6 +47,7 @@ Config.GamePasses = {
 	},
 	AutoSwing = {
 		Id = 2135120078,
+		Icon = "🔁", -- until Roblox sends the real picture
 		Name = "Auto Swing",
 		Description = "Swings for you, even while AFK. Always gets 'Good' contact, so skilled swings still hit farther.",
 		PriceHint = 199,
@@ -53,6 +55,7 @@ Config.GamePasses = {
 	},
 	Lucky = {
 		Id = 2135722506,
+		Icon = "🍀", -- until Roblox sends the real picture
 		Name = "Lucky",
 		Description = "x1.5 luck: better chance of rare pets on every hit.",
 		PriceHint = 249,
@@ -60,6 +63,7 @@ Config.GamePasses = {
 	},
 	SuperLucky = {
 		Id = 2135199547,
+		Icon = "🌟", -- until Roblox sends the real picture
 		Name = "Super Lucky",
 		Description = "x2 luck (stacks with Lucky for x3).",
 		PriceHint = 599,
@@ -67,6 +71,7 @@ Config.GamePasses = {
 	},
 	ExtraSlots = {
 		Id = 2135273414,
+		Icon = "🐾", -- until Roblox sends the real picture
 		Name = "+3 Pet Slots",
 		Description = "Equip 3 more pets at once.",
 		PriceHint = 249,
@@ -74,6 +79,7 @@ Config.GamePasses = {
 	},
 	GlovesI = {
 		Id = 2135277506,
+		Icon = "🧤", -- until Roblox sends the real picture
 		Name = "Batting Gloves",
 		Description = "Swing bars move 15% slower.",
 		PriceHint = 149,
@@ -81,6 +87,7 @@ Config.GamePasses = {
 	},
 	GlovesII = {
 		Id = 2135243641,
+		Icon = "🥊", -- until Roblox sends the real picture
 		Name = "Pro Batting Gloves",
 		Description = "Swing bars move 30% slower.",
 		PriceHint = 399,
@@ -97,6 +104,7 @@ Config.GamePasses = {
 Config.DevProducts = {
 	CashSmall = {
 		Id = 3756269334,
+		Icon = "💰", -- until Roblox sends the real picture
 		Name = "Pile of Cash",
 		Description = "30 minutes of your pets' earnings, right now (at least $5K).",
 		Minutes = 30,
@@ -106,6 +114,7 @@ Config.DevProducts = {
 	},
 	CashBig = {
 		Id = 3756268860,
+		Icon = "🏦", -- until Roblox sends the real picture
 		Name = "Vault of Cash",
 		Description = "3 hours of your pets' earnings, right now (at least $50K).",
 		Minutes = 180,
@@ -115,6 +124,7 @@ Config.DevProducts = {
 	},
 	LuckPotion = {
 		Id = 3756269650,
+		Icon = "🧪", -- until Roblox sends the real picture
 		Name = "Luck Potion",
 		Description = "x2 luck for 30 minutes (more potions = more time).",
 		LuckMinutes = 30,

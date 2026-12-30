@@ -60,6 +60,75 @@ local BAD = UI.hex(C.RedDark)
 
 -- A list row: coloured circle (or a 3D preview), title, subtitle, and a button on the right.
 -- `preview`: optional function that fills a ViewportFrame (used for bat/ball skins).
+-- Puts an icon into a row's round badge (replacing any icon already there).
+local function setBadgeIcon(badge: Frame, icon: string)
+	for _, child in badge:GetChildren() do
+		if child.Name == "Icon" then
+			child:Destroy()
+		end
+	end
+	if icon:sub(1, 13) == "rbxassetid://" then
+		UI.new("ImageLabel", {
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = icon,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = badge,
+		}, { UI.round() })
+	elseif icon:match("^[%w%+%-]+$") then -- a number or short text: white with an outline
+		UI.label({
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.7, 0.7),
+			Text = icon,
+			TextColor3 = C.White,
+			Parent = badge,
+		}, { UI.textStroke(2, C.Ink) })
+	else -- emoji (no outline: outlined emoji render as blank shapes)
+		UI.label({
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.52),
+			Size = UDim2.fromScale(0.66, 0.66),
+			Text = icon,
+			Parent = badge,
+		})
+	end
+end
+
+-- The Store's pass / product pictures from Roblox (looked up once; emoji until they arrive).
+local productIcons: { [number]: string | boolean } = {}
+local function storeIcon(frame: Frame, id: number, infoType: Enum.InfoType)
+	local badge = frame:FindFirstChild("Badge") :: Frame?
+	if not badge or id == 0 then
+		return
+	end
+	local known = productIcons[id]
+	if type(known) == "string" then
+		setBadgeIcon(badge, known)
+		return
+	elseif known ~= nil then
+		return -- looking it up, or it has no picture
+	end
+	productIcons[id] = false
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return MarketplaceService:GetProductInfo(id, infoType)
+		end)
+		local image = ok and type(info) == "table" and info.IconImageAssetId
+		if type(image) == "number" and image > 0 then
+			productIcons[id] = "rbxassetid://" .. image
+			if badge.Parent then
+				setBadgeIcon(badge, productIcons[id] :: string)
+			end
+		end
+	end)
+end
+
 local function row(
 	parent: Instance,
 	order: number,
@@ -67,7 +136,8 @@ local function row(
 	title: string,
 	subtitle: string,
 	preview: ((ViewportFrame) -> ())?,
-	height: number?
+	height: number?,
+	icon: string? -- in the round badge: an emoji, a short text (e.g. "3") or "rbxassetid://..." image
 )
 	local h = height or 66
 	local frame = UI.card({
@@ -87,13 +157,17 @@ local function row(
 		preview(viewport)
 		textX = 88
 	else
-		UI.new("Frame", {
+		local badge = UI.new("Frame", {
+			Name = "Badge",
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 12, 0.5, 0),
-			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			Size = UDim2.fromOffset(44, 44),
 			BackgroundColor3 = color,
 			Parent = frame,
 		}, { UI.round(), UI.border(C.Ink, 2.5), UI.shade(0.25) })
+		if icon then
+			setBadgeIcon(badge, icon)
+		end
 	end
 	UI.label({
 		Name = "Title",
@@ -682,10 +756,11 @@ local function rebirthCard(list: Instance, order: number, s)
 		list,
 		order,
 		C.Orange,
-		("🔄 Rebirth%s"):format(if (s.Rebirths or 0) > 0 then ("  (you have %d)"):format(s.Rebirths) else ""),
+		("Rebirth%s"):format(if (s.Rebirths or 0) > 0 then ("  (you have %d)"):format(s.Rebirths) else ""),
 		("Reset cash, bats, balls and worlds - keep every pet. Pets earn <b>x%.1f</b> forever."):format(nextBonus),
 		nil,
-		80
+		80,
+		"🔄"
 	)
 	local hasWorld = table.find(s.UnlockedWorlds, rules.RequiredWorld) ~= nil
 	local cost = s.RebirthCost or Retention.RebirthCost(s.Rebirths or 0)
@@ -744,7 +819,16 @@ defs.Worlds = {
 					subtitle = "Unlock the previous world first"
 				end
 
-				local frame = row(list, i, world.Theme.Grass, ("World %d: %s"):format(world.Id, world.Name), subtitle)
+				local frame = row(
+					list,
+					i,
+					world.Theme.Grass,
+					("World %d: %s"):format(world.Id, world.Name),
+					subtitle,
+					nil,
+					nil,
+					world.Theme.Icon
+				)
 				if s.CurrentWorld == world.Id then
 					rowButton(frame, "YOU'RE HERE", C.Grey)
 				elseif unlocked then
@@ -759,7 +843,7 @@ defs.Worlds = {
 					rowButton(frame, "🔒 LOCKED", C.Grey)
 				end
 			end
-			row(list, #Worlds.List + 1, C.Grey, "More worlds", "Coming soon...")
+			row(list, #Worlds.List + 1, C.Grey, "More worlds", "Coming soon...", nil, nil, "🚧")
 			rebirthCard(list, #Worlds.List + 2, s)
 		end
 	end,
@@ -808,7 +892,16 @@ defs.Zones = {
 					Format.Distance(Worlds.GetZoneMax(world, i))
 				)
 				local color = if i % 2 == 1 then world.Theme.Grass else world.Theme.Grass2
-				local frame = row(list, i, color, ("Zone %d  (%s)"):format(i, range), table.concat(parts, "  "))
+				local frame = row(
+					list,
+					i,
+					color,
+					("Zone %d  (%s)"):format(i, range),
+					table.concat(parts, "  "),
+					nil,
+					nil,
+					tostring(i)
+				)
 				-- odds need the full width (no button in this panel)
 				for _, name in { "Title", "Subtitle" } do
 					local label = frame:FindFirstChild(name)
@@ -844,7 +937,9 @@ defs.Store = {
 			for i, key in keys do
 				local pass = Config.GamePasses[key]
 				local owned = s.Passes[key] == true
-				local frame = row(list, i, if owned then C.Green else C.Gold, pass.Name, pass.Description, nil, 80)
+				local frame =
+					row(list, i, if owned then C.Green else C.Gold, pass.Name, pass.Description, nil, 80, pass.Icon)
+				storeIcon(frame, pass.Id, Enum.InfoType.GamePass)
 				if s.TestMode then
 					-- Test mode: passes are free and can be switched on/off
 					rowButton(
@@ -887,14 +982,17 @@ defs.Store = {
 			end)
 			for i, key in productKeys do
 				local product = Config.DevProducts[key]
-				local icon = if product.LuckMinutes then "🍀 " else "💰 "
 				local frame = row(
 					list,
 					50 + i,
 					if product.LuckMinutes then C.Teal else C.Green,
-					icon .. product.Name,
-					product.Description
+					product.Name,
+					product.Description,
+					nil,
+					nil,
+					product.Icon
 				)
+				storeIcon(frame, product.Id, Enum.InfoType.Product)
 				if s.TestMode then
 					rowButton(frame, "FREE (test)", C.Blue, function()
 						ClientState.Action("DebugProduct", key)
@@ -926,7 +1024,10 @@ defs.Store = {
 					100,
 					C.Grey,
 					"Test tools",
-					if s.TestMode then "Test mode is ON (Config.TestMode)" else "Only visible in Roblox Studio"
+					if s.TestMode then "Test mode is ON (Config.TestMode)" else "Only visible in Roblox Studio",
+					nil,
+					nil,
+					"🛠️"
 				)
 				for j, amount in { 1e6, 1e9 } do
 					UI.button({
@@ -940,6 +1041,11 @@ defs.Store = {
 						ClientState.Action("DebugCash", amount)
 					end, { MaxText = 20 })
 				end
+				studioButton(frame, "Tutorial again", function()
+					Panels.Close()
+					ClientState.Action("DebugTutorial")
+				end).Position =
+					UDim2.new(1, -234, 0.5, 0)
 			end
 		end
 	end,
@@ -974,7 +1080,16 @@ defs.Quests = {
 					else tostring(quest.Target)
 				local text = if kind then (string.format(kind.Text, target)) else quest.Kind
 				local done = quest.Progress >= quest.Target
-				local frame = row(list, i, if done then C.Green else C.Orange, "📜 " .. text, "", nil, 84)
+				local frame = row(
+					list,
+					i,
+					if done then C.Green else C.Orange,
+					text,
+					"",
+					nil,
+					84,
+					if done then "✅" else (kind and kind.Icon or "📜")
+				)
 				-- progress bar in place of the subtitle
 				local subtitle = frame:FindFirstChild("Subtitle")
 				if subtitle then
@@ -1150,6 +1265,8 @@ local function fitScale(): number
 	return math.min(s, (guiH - 16) / WINDOW_H, (view.X - 20) / WINDOW_W)
 end
 
+local openListeners: { (string) -> () } = {}
+
 function Panels.Close()
 	if not currentName then
 		return
@@ -1190,6 +1307,18 @@ function Panels.Open(name: string)
 	if ClientState.Data and refreshFn then
 		refreshFn(ClientState.Data)
 	end
+	for _, fn in openListeners do
+		task.spawn(fn, name)
+	end
+end
+
+-- Called with the panel's name whenever one opens (the first-time guide waits for the Shop / Daily).
+function Panels.OnOpen(fn: (string) -> ())
+	table.insert(openListeners, fn)
+end
+
+function Panels.CurrentName(): string?
+	return currentName
 end
 
 function Panels.IsOpen(): boolean

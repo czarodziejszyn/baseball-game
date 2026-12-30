@@ -197,7 +197,20 @@ function Actions.Rebirth(player, data)
 	return ok, message
 end
 
+-- First-time guide finished (or skipped)
+function Actions.TutorialDone(_player, data)
+	data.TutorialDone = true
+	return true
+end
+
 -- Testing helpers (only in Studio or with Config.TestMode on)
+function Actions.DebugTutorial(_player, data)
+	if not Config.TestToolsEnabled() then
+		return false, "Test tools are off"
+	end
+	data.TutorialDone = false -- the client restarts the guide when it sees this
+	return true
+end
 function Actions.DebugCash(_player, data, amount)
 	if not Config.TestToolsEnabled() then
 		return false, "Test tools are off"

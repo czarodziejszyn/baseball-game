@@ -38,7 +38,7 @@ export type WorldDef = {
 	EndDistance: number,
 	UnlockCash: number,
 	-- Style picks the look of the map and the ball machine (server/MapBuilder/Themes.luau and Dispensers.luau)
-	Theme: { Style: string?, Grass: Color3, Grass2: Color3, Dirt: Color3, Wall: Color3, Accent: Color3? },
+	Theme: { Style: string?, Icon: string?, Grass: Color3, Grass2: Color3, Dirt: Color3, Wall: Color3, Accent: Color3? },
 	Zones: { Zone },
 	Bats: { BatDef },
 	Balls: { BallDef },
@@ -53,6 +53,7 @@ Worlds.List = {
 		UnlockCash = 0,
 		Theme = {
 			Style = "Backyard",
+			Icon = "🏡", -- on its row in the Worlds panel
 			Grass = Color3.fromRGB(96, 170, 72),
 			Grass2 = Color3.fromRGB(84, 155, 62),
 			Dirt = Color3.fromRGB(170, 120, 75),
@@ -99,6 +100,7 @@ Worlds.List = {
 		UnlockCash = 100000,
 		Theme = {
 			Style = "Sandlot",
+			Icon = "🧢", -- on its row in the Worlds panel
 			Accent = Color3.fromRGB(245, 185, 30), -- yellow pitching machine
 			Grass = Color3.fromRGB(214, 190, 130),
 			Grass2 = Color3.fromRGB(200, 175, 115),
@@ -162,6 +164,7 @@ Worlds.List = {
 		UnlockCash = 50000000,
 		Theme = {
 			Style = "Stadium",
+			Icon = "🏟️", -- on its row in the Worlds panel
 			Accent = Color3.fromRGB(60, 150, 255), -- LED ring on the pro machine
 			Grass = Color3.fromRGB(40, 150, 60),
 			Grass2 = Color3.fromRGB(30, 135, 50),
@@ -217,6 +220,7 @@ Worlds.List = {
 		UnlockCash = 5000000000,
 		Theme = {
 			Style = "Beach",
+			Icon = "🏖️", -- on its row in the Worlds panel
 			Accent = Color3.fromRGB(40, 200, 220), -- turquoise machine
 			Grass = Color3.fromRGB(230, 202, 146), -- the field is sand
 			Grass2 = Color3.fromRGB(220, 192, 136),

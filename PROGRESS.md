@@ -26,6 +26,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
+| (next) | **Launch prep**: first-time tutorial (`client/Tutorial.luau`, saved `TutorialDone`), menu icons (Worlds / Zones / Quests / Store rows; Store shows the real pass pictures), Beach music (3 tracks), game icon + 4 thumbnails (`tools/icon-gen/promo.py`) |
 | `961b962` | **World 4 Beach** (see Roadmap 5); map preview: per-pixel fog, water visible, `machine` close-up view |
 | `6da8ba8` | **Publish readiness**: session-locked saves, Robux cash / luck packs (`ProductService`), test mode off |
 | `1e74469` | **Retention**: pet index + bonus, daily rewards (7-day streak), 3 daily quests, rebirth, global leaderboards |
@@ -78,6 +79,11 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
+- Upload the Beach music: `python upload.py --only MusicBeach1,MusicBeach2,MusicBeach3`, then send a bundle.
+  Until then the Beach plays the borrowed Backyard / Sandlot tracks (`MUSIC_FALLBACK` in Sounds.luau).
+- Upload the game icon + thumbnails (`assets/icons/game/`) on the Creator Dashboard (Places -> ... /
+  experience Configure -> Icon, Thumbnails). Own Studio screenshots can be turned into thumbnails with
+  `tools/icon-gen/promo.py --shot`.
 - AmbientBeach uploaded by the user (ID 91580909023348, 2026-12-30); not yet heard in game.
 - User feedback 2026-12-30: Sandlot + Stadium ambience buzzed ("huge bee next to the ear") - fixed, not
   yet re-heard. Old single music loops `MusicBackyard/Sandlot/Stadium` were replaced by `...1/2/3`.
@@ -208,3 +214,12 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 - Auto Swing still animates the character even if the player walks (only manual swings lock movement).
 - Old saves: the real DataStore moved from `_v1` (contains test-mode cash) to `_v2`, so everyone starts
   fresh. Changing the name back restores v1.
+
+### First-time tutorial (client/Tutorial.luau)
+Speech bubble + bouncing pointer: SWING -> power (tap at the top) -> aim up/down -> aim sideways -> "every hit
+finds a pet" -> open the Shop -> claim the Daily reward -> done. Steps advance on game events
+(`SwingController.OnEvent`, `Panels.OnOpen`, `PetReveal.IsBusy`); cancelling a swing goes back to step 1.
+Shown once per account: `data.TutorialDone` (false for new players; saves from before the tutorial count
+as done). "Skip tutorial" on the non-swing steps. The daily pop-up waits until the tutorial is done.
+Studio: Store -> Test tools -> "Tutorial again". Preview scenes `tut_*` (two render passes so the pointer
+uses real positions). Not yet tried in Studio.

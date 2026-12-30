@@ -613,6 +613,11 @@ def main():
         i = args.index("--ratio")
         K = float(args[i + 1])
         del args[i:i + 2]
+    rects_out = None
+    if "--rects" in args:
+        i = args.index("--rects")
+        rects_out = args[i + 1]
+        del args[i:i + 2]
     data = json.load(open(args[0]))
     out = args[1]
     W, H, touch = data["width"], data["height"], data["touch"]
@@ -631,6 +636,20 @@ def main():
             draw_node(cv, k, 1.0, full)
     roblox_chrome(cv, W * K, H * K, touch)
     cv.img.convert("RGB").save(out)
+    if rects_out:
+        # every laid-out object's screen rect by name path (ScreenGui/Frame/...), first one wins, so
+        # scene.luau can run a second pass with real AbsolutePosition / AbsoluteSize (tutorial pointers)
+        rects = {}
+
+        def walk(n, path):
+            if n.rect is not None:
+                rects.setdefault(path, [round(v, 2) for v in n.rect])
+            for k in n.kids:
+                walk(k, path + "/" + str(k.get("Name", k.cls)))
+
+        for g in guis:
+            walk(g, str(g.get("Name", "ScreenGui")))
+        json.dump(rects, open(rects_out, "w"))
 
 
 GUI.add("ScreenGui")  # so ScreenGuis are kept as children of PlayerGui
