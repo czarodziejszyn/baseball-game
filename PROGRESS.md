@@ -79,8 +79,8 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
-- Upload the Beach music: `python upload.py --only MusicBeach1,MusicBeach2,MusicBeach3`, then send a bundle.
-  Until then the Beach plays the borrowed Backyard / Sandlot tracks (`MUSIC_FALLBACK` in Sounds.luau).
+- Beach music uploaded by the user (2026-12-30, IDs in ids.txt / Sounds.luau); not yet heard in game.
+  (`MUSIC_FALLBACK` in Sounds.luau only matters for future worlds whose tracks aren't uploaded yet.)
 - Upload the game icon + thumbnails (`assets/icons/game/`) on the Creator Dashboard (Places -> ... /
   experience Configure -> Icon, Thumbnails). Own Studio screenshots can be turned into thumbnails with
   `tools/icon-gen/promo.py --shot`.
