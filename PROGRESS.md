@@ -78,7 +78,7 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
-- Upload the new Beach ambience: `python upload.py --only AmbientBeach` (then send ids.txt / a bundle).
+- AmbientBeach uploaded by the user (ID 91580909023348, 2026-12-30); not yet heard in game.
 - User feedback 2026-12-30: Sandlot + Stadium ambience buzzed ("huge bee next to the ear") - fixed, not
   yet re-heard. Old single music loops `MusicBackyard/Sandlot/Stadium` were replaced by `...1/2/3`.
 - All 49 sounds uploaded by the user (2026-12-30, Open Cloud); IDs in `assets/sounds/ids.txt` and
@@ -176,7 +176,7 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    boardwalk with 5 shops, umbrellas, palms, lifeguard towers, sandcastles, dunes; bamboo fences as the
    barriers (audit: closed). Dispenser: surf-shack air cannon on a bamboo stand. Tropical noon lighting
    (`WorldLook`), leaderboards, music = reused Backyard/Sandlot tracks, new `AmbientBeach` (waves + gulls,
-   **PLACEHOLDER id until the user uploads it**). ~4.7k parts.
+   uploaded by the user). ~4.7k parts.
    Next world ideas: city rooftop / Moon. New worlds: add to `Worlds.luau` with a `Theme.Style`, a theme
    function in `Themes.luau`, a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`,
    skins in `Skins.luau`, `PLAY_AREAS`, leaderboard `SPOTS`, a `WorldLook` preset, music/ambience in
