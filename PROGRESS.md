@@ -67,10 +67,12 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ### Waiting on the user
 - User feedback 2026-12-30: Sandlot + Stadium ambience buzzed ("huge bee next to the ear") - fixed, not
   yet re-heard. Old single music loops `MusicBackyard/Sandlot/Stadium` were replaced by `...1/2/3`.
-- **Upload the generated sounds** (`assets/sounds/*.ogg`) with `tools/sound-gen/upload.py` (API key) or by
-  hand + `--set-ids` - see `tools/sound-gen/README.md`. Then listen in game: tune `Volume`s in `LIBRARY`,
-  list sounds to redo (edit the function of the same name in `sfx.py` / `music.py`, regenerate, re-upload
-  with `--only Name`), or swap single ones for Creator Store sounds.
+- All 49 sounds uploaded by the user (2026-12-30, Open Cloud); IDs in `assets/sounds/ids.txt` and
+  `Sounds.luau`. The user approved the music "for now". Next: listen in game, tune `Volume`s in `LIBRARY`,
+  list sounds to redo (edit the function of the same name in `sfx.py` / `music.py` / `songs.py`,
+  regenerate, re-upload with `upload.py --only Name`, then get the new ids.txt from the user).
+- Sync rule: the user runs upload.py in their copy, commits there, and uploads `ids.txt`; it is copied here
+  unchanged (byte-identical) + `--set-ids`, so both copies make the same change and pulls merge cleanly.
 
 ### Roadmap (agreed order: pets -> sound -> the rest)
 1. ~~Sound~~ - wired and generated (see above); only uploading, listening and volume tuning are left.
