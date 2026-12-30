@@ -144,8 +144,14 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
       Parts: Backyard ~4800, Sandlot ~1400, Stadium ~5400 (was ~2100 / 1300 / 2500) - watch on phones.
       Next: the user's screenshots from the real game (the preview has no materials / terrain detail).
 
-3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
-   rebirth (permanent multiplier), global leaderboards on boards in each world.
+3. **Retention** - DONE (2026-12-30, not yet seen in game). Rules + tuning: `shared/Retention.luau`;
+   server: `RetentionService.luau` (daily streak, 3 daily quests seeded by user+day, rebirth),
+   `LeaderboardService.luau` (OrderedDataStores "Longest Hit" / "Most Earned", boards in every lobby,
+   refresh every 2 min, test/Studio stores separate). Data fields: Daily, Quests, Rebirths, Boosts,
+   Receipts. Cash multiplier = gamepass x (1 + 0.5 per rebirth) x (1 + 10% per completed index world);
+   luck x2 while a boost runs (day-7 reward). UI: tiles Quests + Daily (red dots), Daily pops up once
+   per session, Pets panel tabs My Pets | Index (silhouettes), rebirth card in Worlds, luck chip.
+   Logic unit-tested in Lune with a fake clock (all checks pass).
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,
    luck boosts), ProfileStore or session locking for saves, more server-side anti-cheat checks.
 5. **More content** - World 4 (beach / city rooftop / Moon ideas) with its own theme, machine, bats,

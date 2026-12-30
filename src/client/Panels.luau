@@ -21,6 +21,7 @@ local Pets = require(Shared.Pets)
 local PetModels = require(Shared.PetModels)
 local Worlds = require(Shared.Worlds)
 local Skins = require(Shared.Skins)
+local Retention = require(Shared.Retention)
 
 local UI = require(script.Parent.UI)
 local ClientState = require(script.Parent.ClientState)
@@ -32,6 +33,8 @@ local player = Players.LocalPlayer
 local C = UI.Colors
 
 local TOUCH = UI.IsTouch()
+-- right edge of the phone menu in design units (x the screen scale), set by the HUD
+Panels.MenuRight = 0
 local WINDOW_W, WINDOW_H = if TOUCH then 620 else 760, if TOUCH then 400 else 520
 local HEADER_H = 60
 
@@ -345,149 +348,305 @@ local function petCard(grid: Instance, order: number, pet, def, equipped: boolea
 	return card
 end
 
+-- "My Pets" tab: inventory, equip / sell, auto-sell.
+local function buildMyPets(root: Frame)
+	local info = UI.label({
+		Size = UDim2.new(1, -350, 0, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.Ink,
+		RichText = true,
+		Parent = root,
+	}, { UI.maxText(22) })
+
+	UI.button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -186, 0, 0),
+		Size = UDim2.fromOffset(150, 40),
+		Text = "Equip Best",
+		BackgroundColor3 = C.Blue,
+		Parent = root,
+	}, function()
+		ClientState.Action("EquipBest")
+	end, { MaxText = 22 })
+
+	local confirming = false
+	local sellAll
+	sellAll = UI.button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 0),
+		Size = UDim2.fromOffset(172, 40),
+		Text = "Sell Unequipped",
+		BackgroundColor3 = C.Red,
+		Parent = root,
+	}, function()
+		if not confirming then
+			confirming = true
+			sellAll.Text = "Are you sure?"
+			task.delay(3, function()
+				confirming = false
+				sellAll.Text = "Sell Unequipped"
+			end)
+			return
+		end
+		confirming = false
+		sellAll.Text = "Sell Unequipped"
+		ClientState.Action("SellAllUnequipped")
+	end, { MaxText = 22 })
+
+	-- Auto-sell toggles
+	local autoRow = UI.new("Frame", {
+		Position = UDim2.fromOffset(0, 48),
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		Parent = root,
+	}, { UI.list(Enum.FillDirection.Horizontal, 6) })
+	autoRow:FindFirstChildOfClass("UIListLayout").VerticalAlignment = Enum.VerticalAlignment.Center
+	UI.label({
+		Size = UDim2.new(0.13, -6, 0, 26),
+		Text = "Auto-sell:",
+		TextColor3 = C.Ink,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 0,
+		Parent = autoRow,
+	}, { UI.maxText(20) })
+	local toggles = {}
+	for i, rarity in Pets.Rarities do
+		if rarity.Name ~= "Secret" then
+			toggles[rarity.Name] = UI.button({
+				Size = UDim2.new(0.145, -6, 0, 30),
+				Text = rarity.Name,
+				LayoutOrder = i,
+				Parent = autoRow,
+			}, function()
+				local s = ClientState.Data
+				ClientState.Action("SetAutoSell", rarity.Name, not s.AutoSell[rarity.Name])
+			end, { MaxText = 16, Radius = 8, Stroke = 2 })
+		end
+	end
+
+	local grid = UI.scroller({ Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, 0, 1, -90), Parent = root })
+	UI.new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(112, 168),
+		CellPadding = UDim2.fromOffset(8, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = grid,
+	})
+	UI.new("UIPadding", {
+		PaddingTop = UDim.new(0, 4),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 6),
+		Parent = grid,
+	})
+
+	local lastGrid = ""
+	return function(s)
+		local equippedSet = {}
+		for _, uid in s.Equipped do
+			equippedSet[uid] = true
+		end
+		info.Text = ('🐾 <b>%d</b>/%d   ✓ <b>%d</b>/%d   <font color="%s">+%s/s</font>'):format(
+			#s.Pets,
+			s.InventoryCap,
+			#s.Equipped,
+			s.Slots,
+			GOOD,
+			Format.Cash(s.Income)
+		)
+		for name, button in toggles do
+			local on = s.AutoSell[name] == true
+			button.BackgroundColor3 = if on then Pets.RarityColor[name] else C.Grey
+			button.Text = if on then name .. " ✓" else name
+		end
+
+		local sorted = table.clone(s.Pets)
+		table.sort(sorted, function(a, b)
+			local ea, eb = equippedSet[a.Uid] == true, equippedSet[b.Uid] == true
+			if ea ~= eb then
+				return ea
+			end
+			local da, db = Pets.ById[a.Id], Pets.ById[b.Id]
+			local ia, ib = da and da.Income or 0, db and db.Income or 0
+			if ia ~= ib then
+				return ia > ib
+			end
+			return a.Uid < b.Uid
+		end)
+
+		-- Only rebuild the cards (with their 3D previews) when something on them changed
+		local parts = { tostring(s.CashMultiplier) }
+		for _, pet in sorted do
+			table.insert(parts, pet.Uid .. (if equippedSet[pet.Uid] then "E" else ""))
+		end
+		local signature = table.concat(parts, ",")
+		if signature == lastGrid then
+			return
+		end
+		lastGrid = signature
+
+		UI.clear(grid)
+		for i, pet in sorted do
+			local def = Pets.ById[pet.Id]
+			if def then
+				petCard(grid, i, pet, def, equippedSet[pet.Uid] == true, s)
+			end
+		end
+	end
+end
+
+-- "Index" tab: every pet of every world; undiscovered ones are dark silhouettes.
+local function buildIndex(root: Frame)
+	local list = listIn(root)
+	local built = ""
+	return function(s)
+		local parts = {}
+		for id in s.PetIndex do
+			table.insert(parts, id)
+		end
+		table.sort(parts)
+		local signature = table.concat(parts, ",") .. "|" .. table.concat(s.IndexComplete or {}, ",")
+		if signature == built then
+			return
+		end
+		built = signature
+		UI.clear(list)
+		local order = 0
+		for _, world in Worlds.List do
+			local defsInWorld = {}
+			for _, def in Pets.ById do
+				if def.World == world.Id then
+					table.insert(defsInWorld, def)
+				end
+			end
+			table.sort(defsInWorld, function(x, y)
+				if Pets.RarityOrder[x.Rarity] ~= Pets.RarityOrder[y.Rarity] then
+					return Pets.RarityOrder[x.Rarity] < Pets.RarityOrder[y.Rarity]
+				end
+				return x.Name < y.Name
+			end)
+			local found = 0
+			for _, def in defsInWorld do
+				if s.PetIndex[def.Id] then
+					found += 1
+				end
+			end
+			local complete = table.find(s.IndexComplete or {}, world.Id) ~= nil
+			order += 1
+			sectionHeader(
+				list,
+				order,
+				("%s  •  %d/%d found  •  %s"):format(
+					world.Name,
+					found,
+					#defsInWorld,
+					if complete
+						then ('<font color="%s">✓ +%d%% cash forever</font>'):format(
+							GOOD,
+							math.floor(Retention.IndexBonusPerWorld * 100 + 0.5)
+						)
+						else ("complete it for +%d%% cash"):format(
+							math.floor(Retention.IndexBonusPerWorld * 100 + 0.5)
+						)
+				)
+			)
+			order += 1
+			local cards = UI.new("Frame", {
+				Size = UDim2.new(1, -14, 0, 136 * math.ceil(#defsInWorld / 6)),
+				BackgroundTransparency = 1,
+				LayoutOrder = order,
+				Parent = list,
+			}, {
+				UI.new("UIGridLayout", {
+					CellSize = UDim2.fromOffset(104, 128),
+					CellPadding = UDim2.fromOffset(8, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			})
+			for i, def in defsInWorld do
+				local known = s.PetIndex[def.Id] == true
+				local card = UI.new("Frame", {
+					Name = "IndexCard",
+					BackgroundColor3 = if known then Pets.RarityColor[def.Rarity] else Color3.fromRGB(70, 66, 90),
+					LayoutOrder = i,
+					Parent = cards,
+				}, { UI.corner(12), UI.border(C.Ink, 3), UI.shade(0.3) })
+				local view = UI.new("ViewportFrame", {
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, 4),
+					Size = UDim2.fromOffset(80, 70),
+					BackgroundTransparency = 1,
+					Parent = card,
+				})
+				PetModels.FillViewport(view, def)
+				if not known then
+					-- silhouette: no light at all
+					view.Ambient = Color3.new(0, 0, 0)
+					view.LightColor = Color3.new(0, 0, 0)
+				end
+				UI.label({
+					Position = UDim2.fromOffset(4, 76),
+					Size = UDim2.new(1, -8, 0, 20),
+					Text = if known then def.Name else "???",
+					Parent = card,
+				}, { UI.textStroke(2), UI.maxText(17) })
+				UI.chip({
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, 100),
+					Size = UDim2.fromOffset(84, 18),
+					Text = string.upper(def.Rarity),
+					BackgroundColor3 = C.Ink,
+					TextColor3 = UI.lighten(Pets.RarityColor[def.Rarity], 0.25),
+					Parent = card,
+				})
+			end
+		end
+	end
+end
+
 defs.Pets = {
 	Title = "Pets",
 	Build = function(root)
-		local info = UI.label({
-			Size = UDim2.new(1, -350, 0, 34),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = C.Ink,
-			RichText = true,
-			Parent = root,
-		}, { UI.maxText(22) })
-
-		UI.button({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -186, 0, 0),
-			Size = UDim2.fromOffset(150, 40),
-			Text = "Equip Best",
-			BackgroundColor3 = C.Blue,
-			Parent = root,
-		}, function()
-			ClientState.Action("EquipBest")
-		end, { MaxText = 22 })
-
-		local confirming = false
-		local sellAll
-		sellAll = UI.button({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -4, 0, 0),
-			Size = UDim2.fromOffset(172, 40),
-			Text = "Sell Unequipped",
-			BackgroundColor3 = C.Red,
-			Parent = root,
-		}, function()
-			if not confirming then
-				confirming = true
-				sellAll.Text = "Are you sure?"
-				task.delay(3, function()
-					confirming = false
-					sellAll.Text = "Sell Unequipped"
-				end)
-				return
-			end
-			confirming = false
-			sellAll.Text = "Sell Unequipped"
-			ClientState.Action("SellAllUnequipped")
-		end, { MaxText = 22 })
-
-		-- Auto-sell toggles
-		local autoRow = UI.new("Frame", {
-			Position = UDim2.fromOffset(0, 48),
-			Size = UDim2.new(1, 0, 0, 32),
+		local tab = "My Pets"
+		local pages = {}
+		local refreshers = {}
+		local tabButtons = {}
+		local tabs = UI.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundTransparency = 1,
 			Parent = root,
-		}, { UI.list(Enum.FillDirection.Horizontal, 6) })
-		autoRow:FindFirstChildOfClass("UIListLayout").VerticalAlignment = Enum.VerticalAlignment.Center
-		UI.label({
-			Size = UDim2.new(0.13, -6, 0, 26),
-			Text = "Auto-sell:",
-			TextColor3 = C.Ink,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 0,
-			Parent = autoRow,
-		}, { UI.maxText(20) })
-		local toggles = {}
-		for i, rarity in Pets.Rarities do
-			if rarity.Name ~= "Secret" then
-				toggles[rarity.Name] = UI.button({
-					Size = UDim2.new(0.145, -6, 0, 30),
-					Text = rarity.Name,
-					LayoutOrder = i,
-					Parent = autoRow,
-				}, function()
-					local s = ClientState.Data
-					ClientState.Action("SetAutoSell", rarity.Name, not s.AutoSell[rarity.Name])
-				end, { MaxText = 16, Radius = 8, Stroke = 2 })
+		}, { UI.list(Enum.FillDirection.Horizontal, 10) })
+		local function show()
+			for name, page in pages do
+				page.Visible = name == tab
+				tabButtons[name].BackgroundColor3 = if name == tab then C.Blue else C.Grey
 			end
 		end
-
-		local grid = UI.scroller({ Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, 0, 1, -90), Parent = root })
-		UI.new("UIGridLayout", {
-			CellSize = UDim2.fromOffset(112, 168),
-			CellPadding = UDim2.fromOffset(8, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			Parent = grid,
-		})
-		UI.new("UIPadding", {
-			PaddingTop = UDim.new(0, 4),
-			PaddingLeft = UDim.new(0, 4),
-			PaddingBottom = UDim.new(0, 6),
-			Parent = grid,
-		})
-
-		local lastGrid = ""
+		for i, name in { "My Pets", "Index" } do
+			pages[name] = UI.new("Frame", {
+				Name = name,
+				Position = UDim2.fromOffset(0, 48),
+				Size = UDim2.new(1, 0, 1, -48),
+				BackgroundTransparency = 1,
+				Parent = root,
+			})
+			tabButtons[name] = UI.button({
+				Size = UDim2.fromOffset(140, 38),
+				Text = (if name == "Index" then "📖 " else "🐾 ") .. name,
+				LayoutOrder = i,
+				Parent = tabs,
+			}, function()
+				tab = name
+				show()
+				if ClientState.Data then
+					refreshers[name](ClientState.Data)
+				end
+			end, { MaxText = 22 })
+			tabButtons[name]:SetAttribute("Tab", name)
+		end
+		refreshers["My Pets"] = buildMyPets(pages["My Pets"])
+		refreshers.Index = buildIndex(pages.Index)
+		show()
 		return function(s)
-			local equippedSet = {}
-			for _, uid in s.Equipped do
-				equippedSet[uid] = true
-			end
-			info.Text = ('🐾 <b>%d</b>/%d   ✓ <b>%d</b>/%d   <font color="%s">+%s/s</font>'):format(
-				#s.Pets,
-				s.InventoryCap,
-				#s.Equipped,
-				s.Slots,
-				GOOD,
-				Format.Cash(s.Income)
-			)
-			for name, button in toggles do
-				local on = s.AutoSell[name] == true
-				button.BackgroundColor3 = if on then Pets.RarityColor[name] else C.Grey
-				button.Text = if on then name .. " ✓" else name
-			end
-
-			local sorted = table.clone(s.Pets)
-			table.sort(sorted, function(a, b)
-				local ea, eb = equippedSet[a.Uid] == true, equippedSet[b.Uid] == true
-				if ea ~= eb then
-					return ea
-				end
-				local da, db = Pets.ById[a.Id], Pets.ById[b.Id]
-				local ia, ib = da and da.Income or 0, db and db.Income or 0
-				if ia ~= ib then
-					return ia > ib
-				end
-				return a.Uid < b.Uid
-			end)
-
-			-- Only rebuild the cards (with their 3D previews) when something on them changed
-			local parts = { tostring(s.CashMultiplier) }
-			for _, pet in sorted do
-				table.insert(parts, pet.Uid .. (if equippedSet[pet.Uid] then "E" else ""))
-			end
-			local signature = table.concat(parts, ",")
-			if signature == lastGrid then
-				return
-			end
-			lastGrid = signature
-
-			UI.clear(grid)
-			for i, pet in sorted do
-				local def = Pets.ById[pet.Id]
-				if def then
-					petCard(grid, i, pet, def, equippedSet[pet.Uid] == true, s)
-				end
-			end
+			refreshers[tab](s)
 		end
 	end,
 }
@@ -495,6 +654,40 @@ defs.Pets = {
 ----------------------------------------------------------------------
 -- Worlds
 ----------------------------------------------------------------------
+
+-- Rebirth: reset for a permanent cash bonus (rules in Shared/Retention). Two clicks to confirm.
+local rebirthConfirmUntil = 0
+local function rebirthCard(list: Instance, order: number, s)
+	local rules = Retention.Rebirth
+	local nextBonus = 1 + ((s.Rebirths or 0) + 1) * rules.CashBonus
+	local frame = row(
+		list,
+		order,
+		C.Orange,
+		("🔄 Rebirth%s"):format(if (s.Rebirths or 0) > 0 then ("  (you have %d)"):format(s.Rebirths) else ""),
+		("Reset cash, bats, balls and worlds - keep every pet. Pets earn <b>x%.1f</b> forever."):format(nextBonus),
+		nil,
+		80
+	)
+	local hasWorld = table.find(s.UnlockedWorlds, rules.RequiredWorld) ~= nil
+	local cost = s.RebirthCost or Retention.RebirthCost(s.Rebirths or 0)
+	if not hasWorld then
+		rowButton(frame, ("🔒 World %d"):format(rules.RequiredWorld), C.Grey)
+	elseif ClientState.GetCash() < cost then
+		rowButton(frame, Format.Cash(cost), C.Grey)
+	else
+		local button
+		button = rowButton(frame, "REBIRTH " .. Format.Cash(cost), C.Orange, function()
+			if os.clock() > rebirthConfirmUntil then
+				rebirthConfirmUntil = os.clock() + 3
+				button.Text = "Sure? Click again"
+				return
+			end
+			rebirthConfirmUntil = 0
+			ClientState.Action("Rebirth")
+		end)
+	end
+end
 
 defs.Worlds = {
 	Title = "Worlds",
@@ -549,6 +742,7 @@ defs.Worlds = {
 				end
 			end
 			row(list, #Worlds.List + 1, C.Grey, "More worlds", "Coming soon...")
+			rebirthCard(list, #Worlds.List + 2, s)
 		end
 	end,
 }
@@ -696,6 +890,167 @@ defs.Store = {
 }
 
 ----------------------------------------------------------------------
+-- Quests
+----------------------------------------------------------------------
+
+local function timeLeft(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return ("%dh %02dm"):format(seconds // 3600, (seconds % 3600) // 60)
+end
+
+defs.Quests = {
+	Title = "Daily Quests",
+	Build = function(root)
+		local list = listIn(root)
+		return function(s)
+			UI.clear(list)
+			sectionHeader(
+				list,
+				0,
+				("Three new quests every day  •  new ones in %s"):format(
+					timeLeft(s.Daily and s.Daily.SecondsToReset or 0)
+				)
+			)
+			for i, quest in s.Quests or {} do
+				local kind = Retention.QuestKindById[quest.Kind]
+				local target = if quest.Kind == "Distance"
+					then Format.Distance(quest.Target)
+					else tostring(quest.Target)
+				local text = if kind then (string.format(kind.Text, target)) else quest.Kind
+				local done = quest.Progress >= quest.Target
+				local frame = row(list, i, if done then C.Green else C.Orange, "📜 " .. text, "", nil, 84)
+				-- progress bar in place of the subtitle
+				local subtitle = frame:FindFirstChild("Subtitle")
+				if subtitle then
+					subtitle:Destroy()
+				end
+				local bar = UI.new("Frame", {
+					Name = "Progress",
+					Position = UDim2.fromOffset(64, 42),
+					Size = UDim2.new(1, -228, 0, 22),
+					BackgroundColor3 = C.CreamDark,
+					Parent = frame,
+				}, { UI.round(), UI.border(C.Ink, 2) })
+				UI.new("Frame", {
+					Size = UDim2.fromScale(math.clamp(quest.Progress / math.max(quest.Target, 1), 0, 1), 1),
+					BackgroundColor3 = if done then C.Green else C.Orange,
+					Parent = bar,
+				}, { UI.round(), UI.shade(0.25) })
+				UI.label({
+					Text = ("%s / %s   •   💰 %s"):format(
+						if quest.Kind == "Distance" then Format.Distance(quest.Progress) else tostring(quest.Progress),
+						target,
+						Format.Cash(quest.Reward)
+					),
+					TextColor3 = C.Ink,
+					ZIndex = 2,
+					Parent = bar,
+				}, { UI.maxText(15), UI.padding(2) })
+				if quest.Claimed then
+					rowButton(frame, "CLAIMED ✓", C.Grey)
+				elseif done then
+					rowButton(frame, "CLAIM", C.Green, function()
+						ClientState.Action("ClaimQuest", i)
+					end)
+				else
+					rowButton(frame, "IN PROGRESS", C.Grey)
+				end
+			end
+		end
+	end,
+}
+
+----------------------------------------------------------------------
+-- Daily rewards
+----------------------------------------------------------------------
+
+defs.Daily = {
+	Title = "Daily Rewards",
+	Build = function(root)
+		local headline = UI.label({
+			Size = UDim2.new(1, 0, 0, 30),
+			TextColor3 = C.Ink,
+			RichText = true,
+			Parent = root,
+		}, { UI.maxText(22) })
+		local days = UI.new("Frame", {
+			Position = UDim2.fromOffset(0, 40),
+			Size = UDim2.new(1, 0, 0, 190),
+			BackgroundTransparency = 1,
+			Parent = root,
+		}, { UI.list(Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center) })
+		local claim = UI.button({
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 246),
+			Size = UDim2.fromOffset(260, 64),
+			Text = "CLAIM",
+			BackgroundColor3 = C.Green,
+			Parent = root,
+		}, function()
+			ClientState.Action("ClaimDaily")
+		end, { MaxText = 34, Radius = 16, Stroke = 4 })
+		return function(s)
+			local info = s.Daily
+			if not info then
+				return
+			end
+			UI.clear(days)
+			for d = 1, 7 do
+				local past = d < info.Day or (d == info.Day and not info.CanClaim)
+				local today = d == info.Day and info.CanClaim
+				local big = d == Retention.Daily.LuckBoostDay
+				local card = UI.new("Frame", {
+					Name = "Day" .. d,
+					Size = UDim2.fromOffset(if big then 118 else 86, 180),
+					BackgroundColor3 = if today
+						then C.Gold
+						elseif past then C.Green
+						elseif big then C.Purple
+						else C.White,
+					LayoutOrder = d,
+					Parent = days,
+				}, { UI.corner(14), UI.border(C.Ink, if today then 4 else 3), UI.shade(0.2) })
+				UI.label({
+					Position = UDim2.fromOffset(4, 8),
+					Size = UDim2.new(1, -8, 0, 26),
+					Text = "Day " .. d,
+					TextColor3 = if today or past or big then C.White else C.Ink,
+					Parent = card,
+				}, { UI.maxText(22), if today or past or big then UI.textStroke(2) else nil } :: any)
+				UI.label({
+					Position = UDim2.fromOffset(4, 44),
+					Size = UDim2.new(1, -8, 0, 50),
+					Text = if past then "✓" elseif big then "💰🍀" else "💰",
+					Parent = card,
+				})
+				UI.label({
+					Position = UDim2.fromOffset(4, 104),
+					Size = UDim2.new(1, -8, 0, 26),
+					Text = Format.Cash(info.Rewards[d] or 0),
+					TextColor3 = if today or past or big then C.White else C.GreenDark,
+					Parent = card,
+				}, { UI.maxText(20), if today or past or big then UI.textStroke(2) else nil } :: any)
+				if big then
+					UI.label({
+						Position = UDim2.fromOffset(4, 134),
+						Size = UDim2.new(1, -8, 0, 36),
+						Text = ("+ x%d luck\n%d min"):format(Retention.LuckBoost, Retention.Daily.LuckBoostMinutes),
+						Parent = card,
+					}, { UI.maxText(16), UI.textStroke(1.5) })
+				end
+			end
+			headline.Text = if info.CanClaim
+				then ("Day <b>%d</b> of your streak - claim it! (miss a day and it starts over)"):format(info.Day)
+				else ("Come back in <b>%s</b> for day %d"):format(timeLeft(info.SecondsToReset), info.Day % 7 + 1)
+			claim.Text = if info.CanClaim
+				then "CLAIM " .. Format.Cash(info.Rewards[info.Day] or 0)
+				else "COME BACK TOMORROW"
+			claim.BackgroundColor3 = if info.CanClaim then C.Green else C.Grey
+		end
+	end,
+}
+
+----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
 
@@ -713,9 +1068,19 @@ local function fitScale(): number
 	local guiH = view.Y - TOP_BAR
 	local s = UI.GetScale()
 	if TOUCH then
+		local scale = math.min(s * 1.35, (guiH - 12) / WINDOW_H, (view.X - 40) / WINDOW_W)
+		-- keep clear of the menu on the left: shift right if the centred window would touch it
+		local parentW = if holder.Parent and holder.Parent:IsA("GuiBase2d")
+			then holder.Parent.AbsoluteSize.X
+			else view.X
+		if parentW < view.X * 0.5 then
+			parentW = view.X - 88 -- not laid out yet: assume the phone's safe-area insets (notch)
+		end
+		local left = parentW / 2 - WINDOW_W * scale / 2
+		local shift = math.max(0, Panels.MenuRight * s + 8 - left)
 		holder.AnchorPoint = Vector2.new(0.5, 0.5)
-		holder.Position = UDim2.fromScale(0.5, 0.5)
-		return math.min(s * 1.35, (guiH - 12) / WINDOW_H, (view.X - 40) / WINDOW_W)
+		holder.Position = UDim2.new(0.5, shift, 0.5, 0)
+		return scale
 	end
 	local top = math.max(8, 5 + 96 * s - TOP_BAR) -- below the cash pill and chips (they sit in the top bar row)
 	local below = math.min(s, (guiH - top - 8) / WINDOW_H, (view.X - 220) / WINDOW_W)

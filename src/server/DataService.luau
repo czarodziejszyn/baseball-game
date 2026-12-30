@@ -72,6 +72,13 @@ local function defaultData()
 		PetIndex = {}, -- { petId = true } every pet ever found
 		LastOnline = 0,
 		Stats = { Swings = 0, Perfects = 0, PetsFound = 0 },
+		-- retention (Shared/Retention.luau, RetentionService)
+		Daily = { LastDay = 0, Streak = 0 },
+		Quests = { Day = 0, List = {} },
+		Rebirths = 0,
+		Boosts = { LuckUntil = 0 },
+		-- Robux purchases already handled (receipt id -> true), so a retried receipt never pays twice
+		Receipts = {},
 	}
 end
 

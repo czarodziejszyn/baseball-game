@@ -20,6 +20,8 @@ local SwingService = require(script.SwingService)
 local IncomeService = require(script.IncomeService)
 local MapBuilder = require(script.MapBuilder)
 local BoundaryService = require(script.BoundaryService)
+local RetentionService = require(script.RetentionService)
+local LeaderboardService = require(script.LeaderboardService)
 
 if Config.TestMode then
 	warn("[BaseballSim] TEST MODE is ON: everything is free. Set Config.TestMode = false before releasing!")
@@ -31,6 +33,7 @@ GamepassService.Start()
 SwingService.Start()
 IncomeService.Start()
 BoundaryService.Start()
+LeaderboardService.Start()
 
 GamepassService.OnChanged(function(player)
 	if DataService.Get(player) then
@@ -73,6 +76,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	PetService.Sanitize(player, data)
+	RetentionService.EnsureQuests(player, data)
 	Stats.CreateLeaderstats(player)
 	WorldService.AssignLane(player)
 	IncomeService.GiveOfflineEarnings(player, data)
@@ -172,6 +176,23 @@ end
 function Actions.ReturnToPlate(player)
 	WorldService.TeleportToPlate(player)
 	return true
+end
+
+-- Retention: daily reward, quests, rebirth
+function Actions.ClaimDaily(player, data)
+	return RetentionService.ClaimDaily(player, data)
+end
+function Actions.ClaimQuest(player, data, index)
+	return RetentionService.ClaimQuest(player, data, math.floor(num(index) or 0))
+end
+function Actions.Rebirth(player, data)
+	local ok, message = RetentionService.Rebirth(player, data)
+	if ok then
+		SwingService.CancelSwing(player)
+		WorldService.TeleportToPlate(player)
+		WorldService.UpdateBat(player)
+	end
+	return ok, message
 end
 
 -- Testing helpers (only in Studio or with Config.TestMode on)

@@ -7,6 +7,7 @@ local Shared = game.ReplicatedStorage.Shared
 local Pets = require(Shared.Pets)
 
 local Stats = require(script.Parent.Stats)
+local RetentionService = require(script.Parent.RetentionService)
 
 local PetService = {}
 
@@ -65,6 +66,7 @@ function PetService.Award(player: Player, data, def: Pets.PetDef)
 	}
 	data.PetIndex[def.Id] = true
 	data.Stats.PetsFound += 1
+	RetentionService.PetFound(player, data, def)
 
 	local sellReason = nil
 	if data.AutoSell[def.Rarity] then
@@ -84,6 +86,7 @@ function PetService.Award(player: Player, data, def: Pets.PetDef)
 	if sellReason then
 		local value = Stats.GetSellValue(player, def.Id)
 		addCash(data, value)
+		RetentionService.Progress(player, data, "Sell", 1)
 		result.Sold = true
 		result.SoldFor = value
 		result.SoldReason = sellReason
@@ -136,6 +139,7 @@ function PetService.Sell(player: Player, data, uid: string)
 	table.remove(data.Pets, i)
 	local value = Stats.GetSellValue(player, pet.Id)
 	addCash(data, value)
+	RetentionService.Progress(player, data, "Sell", 1)
 	return true, value
 end
 
@@ -153,6 +157,9 @@ function PetService.SellAllUnequipped(player: Player, data)
 	end
 	data.Pets = keep
 	addCash(data, total)
+	if count > 0 then
+		RetentionService.Progress(player, data, "Sell", count)
+	end
 	return true, total, count
 end
 

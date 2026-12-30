@@ -2,7 +2,7 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
+	Scenes: hud, shop, shop_balls, pets, index, quests, daily, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
 ]]
 
 local process = require("@lune/process")
@@ -121,7 +121,24 @@ local state = {
 	IsStudio = true,
 	TestMode = Config.TestMode,
 	TestTools = true,
+	-- retention
+	Daily = { Day = 3, CanClaim = true, Rewards = { 1860, 3720, 5580, 7440, 11160, 14880, 23250 }, SecondsToReset = 5 * 3600 + 720 },
+	Quests = {
+		{ Kind = "Perfects", Target = 3, Reward = 7440, Progress = 3, Claimed = false },
+		{ Kind = "Distance", Target = 11250, Reward = 7440, Progress = 6200, Claimed = false },
+		{ Kind = "Sell", Target = 12, Reward = 6000, Progress = 12, Claimed = true },
+	},
+	Rebirths = 1,
+	RebirthCost = 5e9,
+	IndexComplete = { 1 },
+	LuckBoostLeft = 540,
 }
+-- every World 1 pet found (index complete), some of World 2
+for id, def in Pets.ById do
+	if def.World == 1 then
+		state.PetIndex[id] = true
+	end
+end
 for _, uid in equipped do
 	for _, p in pets do
 		if p.Uid == uid then
@@ -159,13 +176,23 @@ rt.stub("Remotes", setmetatable({}, {
 rt.startClient()
 
 local Panels = rt.require(rt.client.Panels)
-local PANELS = { shop = "Shop", pets = "Pets", worlds = "Worlds", zones = "Zones", store = "Store", shop_balls = "Shop" }
+local PANELS = {
+	shop = "Shop",
+	pets = "Pets",
+	worlds = "Worlds",
+	zones = "Zones",
+	store = "Store",
+	shop_balls = "Shop",
+	quests = "Quests",
+	daily = "Daily",
+	index = "Pets",
+}
 if PANELS[scene] then
 	Panels.Open(PANELS[scene])
-	if scene == "shop_balls" then
-		-- press the "Balls" tab
+	local pressTab = ({ shop_balls = "Balls", index = "Index" })[scene]
+	if pressTab then
 		for _, d in rt.playerGui:GetDescendants() do
-			if d:IsA("GuiButton") and d:GetAttribute("Tab") == "Balls" then
+			if d:IsA("GuiButton") and d:GetAttribute("Tab") == pressTab then
 				d.Activated:Fire()
 			end
 		end

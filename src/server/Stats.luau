@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Pets = require(Shared.Pets)
 local Worlds = require(Shared.Worlds)
 local Remotes = require(Shared.Remotes)
+local Retention = require(Shared.Retention)
 
 local DataService = require(script.Parent.DataService)
 local GamepassService = require(script.Parent.GamepassService)
@@ -28,8 +29,14 @@ function Stats.GetInventoryCap(_player: Player): number
 	return Config.Economy.InventoryCap
 end
 
+-- Gamepass x rebirths x completed pet-index worlds.
 function Stats.GetCashMultiplier(player: Player): number
-	return if GamepassService.Owns(player, "DoubleCash") then 2 else 1
+	local pass = if GamepassService.Owns(player, "DoubleCash") then 2 else 1
+	local data = DataService.Get(player)
+	if not data then
+		return pass
+	end
+	return pass * Retention.CashMultiplier(data.Rebirths or 0, data.PetIndex or {})
 end
 
 function Stats.GetLuck(player: Player, data): number
@@ -40,6 +47,9 @@ function Stats.GetLuck(player: Player, data): number
 	end
 	if GamepassService.Owns(player, "SuperLucky") then
 		luck *= Config.Luck.SuperLucky
+	end
+	if data.Boosts and os.time() < data.Boosts.LuckUntil then
+		luck *= Retention.LuckBoost -- daily reward / luck potion
 	end
 	return luck
 end
@@ -81,6 +91,18 @@ function Stats.GetSellValue(player: Player, petId: string): number
 	return math.floor(def.Income * Config.Economy.SellSeconds * Stats.GetCashMultiplier(player))
 end
 
+-- Daily reward state for the UI: next streak day, whether it can be claimed, and the 7 rewards.
+local function dailyInfo(player: Player, data)
+	local today = Retention.Today()
+	local day, canClaim = Retention.NextDaily(data.Daily, today)
+	local income = Stats.GetIncome(player, data)
+	local rewards = {}
+	for d = 1, 7 do
+		rewards[d] = Retention.DailyCash(d, income)
+	end
+	return { Day = day, CanClaim = canClaim, Rewards = rewards, SecondsToReset = (today + 1) * 86400 - os.time() }
+end
+
 function Stats.BuildSnapshot(player: Player)
 	local data = DataService.Get(player)
 	if not data then
@@ -111,6 +133,13 @@ function Stats.BuildSnapshot(player: Player)
 		IsStudio = RunService:IsStudio(),
 		TestMode = Config.TestMode,
 		TestTools = Config.TestToolsEnabled(),
+		-- retention
+		Daily = dailyInfo(player, data),
+		Quests = data.Quests.List,
+		Rebirths = data.Rebirths,
+		RebirthCost = Retention.RebirthCost(data.Rebirths),
+		IndexComplete = Retention.CompletedIndexWorlds(data.PetIndex),
+		LuckBoostLeft = math.max(0, data.Boosts.LuckUntil - os.time()),
 	}
 end
 

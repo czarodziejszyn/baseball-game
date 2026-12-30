@@ -29,11 +29,13 @@ Hud.Menu = {
 	{ Name = "Shop", Icon = "🛒", Color = C.Green },
 	{ Name = "Pets", Icon = "🐾", Color = C.Blue },
 	{ Name = "Worlds", Icon = "🌍", Color = C.Purple },
+	{ Name = "Quests", Icon = "📜", Color = C.Orange },
+	{ Name = "Daily", Icon = "🎁", Color = C.Red },
 	{ Name = "Zones", Icon = "🎯", Color = C.Teal },
 	{ Name = "Store", Icon = "⭐", Color = C.Gold },
 }
 
-local TILE = 80
+local TILE = 72
 
 -- The top display (cash pill + chips) starts this far from the very top of the screen and is
 -- TOP_H design units tall (x screen scale). Panels, the hit result and the record banner go below it.
@@ -68,6 +70,17 @@ local function menuTile(parent: Instance, entry, order: number)
 		ZIndex = 2,
 		Parent = tile,
 	}, { UI.textStroke(2), UI.maxText(20) })
+	-- red dot: something to claim here
+	UI.new("Frame", {
+		Name = "Dot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundColor3 = C.Red,
+		Visible = false,
+		ZIndex = 4,
+		Parent = tile,
+	}, { UI.round(), UI.border(C.White, 2.5) })
 	return tile
 end
 
@@ -153,6 +166,24 @@ function Hud.Start()
 		Parent = chips,
 	})
 	UI.maxText(18).Parent = worldChip
+	local luckChip = UI.chip({
+		Name = "LuckBoost",
+		Size = UDim2.fromOffset(120, 28),
+		Text = "",
+		BackgroundColor3 = C.Teal,
+		LayoutOrder = 3,
+		Visible = false,
+		Parent = chips,
+	})
+	UI.border(C.Ink, 2).Parent = luckChip
+	UI.maxText(18).Parent = luckChip
+	local luckEnds = 0
+	local function tickLuck() -- once a second
+		local left = math.max(0, math.floor(luckEnds - os.clock()))
+		luckChip.Visible = left > 0
+		luckChip.Text = ("🍀 x2 luck %d:%02d"):format(left // 60, left % 60)
+		task.delay(1, tickLuck)
+	end
 	UI.border(C.Ink, 2).Parent = worldChip
 
 	local function updateCash()
@@ -166,10 +197,12 @@ function Hud.Start()
 	------------------------------------------------------------------
 	local menu
 	if touch then
+		-- 3 columns under the Roblox top bar (panels move right to make room: Panels.MenuWidth)
 		menu = UI.new("Frame", {
 			Name = "Menu",
 			Position = UDim2.fromOffset(10, 6),
-			Size = UDim2.fromOffset(TILE * 2 + 8, TILE * 3 + 16),
+			-- (+4 slack: exactly 3 cells wide can round down to 2 columns)
+			Size = UDim2.fromOffset(TILE * 3 + 20, TILE * 3 + 20),
 			BackgroundTransparency = 1,
 			Parent = gui,
 		}, {
@@ -184,14 +217,18 @@ function Hud.Start()
 			Name = "Menu",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 12, 0.5, 0),
-			Size = UDim2.fromOffset(TILE, #Hud.Menu * (TILE + 10) + 44),
+			Size = UDim2.fromOffset(TILE, #Hud.Menu * (TILE + 8) + 44),
 			BackgroundTransparency = 1,
 			Parent = gui,
-		}, { UI.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center) })
+		}, { UI.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center) })
 	end
 	UI.scaled(menu)
+	if touch then
+		Panels.MenuRight = 10 / UI.GetScale() + TILE * 3 + 16 -- panels shift right of this
+	end
+	local tiles = {}
 	for i, entry in Hud.Menu do
-		menuTile(menu, entry, i)
+		tiles[entry.Name] = menuTile(menu, entry, i)
 	end
 
 	-- Music / sound on-off (only for this session for now, not saved)
@@ -324,8 +361,33 @@ function Hud.Start()
 		Parent = top,
 	})
 
+	local dailyShown = false
+	local luckTicking = false
 	ClientState.OnChanged(function(s)
 		testBadge.Visible = s.TestMode == true
+		-- red dots on Daily / Quests when there's something to claim
+		local questReady = false
+		for _, q in s.Quests or {} do
+			if not q.Claimed and q.Progress >= q.Target then
+				questReady = true
+			end
+		end
+		tiles.Quests.Dot.Visible = questReady
+		tiles.Daily.Dot.Visible = s.Daily ~= nil and s.Daily.CanClaim == true
+		luckEnds = os.clock() + (s.LuckBoostLeft or 0)
+		if not luckTicking then
+			luckTicking = true
+			tickLuck()
+		end
+		-- the daily reward pops up by itself once per session when it's ready
+		if not dailyShown and s.Daily and s.Daily.CanClaim and not Panels.IsOpen() then
+			dailyShown = true
+			task.delay(2, function()
+				if not Panels.IsOpen() then
+					Panels.Open("Daily")
+				end
+			end)
+		end
 		updateCash()
 		incomeChip.Text = "+" .. Format.Cash(s.Income) .. "/s"
 		local world = Worlds.ById[s.CurrentWorld]

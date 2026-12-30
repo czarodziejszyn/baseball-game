@@ -25,6 +25,7 @@ local GamepassService = require(script.Parent.GamepassService)
 local Stats = require(script.Parent.Stats)
 local PetService = require(script.Parent.PetService)
 local WorldService = require(script.Parent.WorldService)
+local RetentionService = require(script.Parent.RetentionService)
 
 local SwingService = {}
 
@@ -90,6 +91,11 @@ local function resolveHit(player: Player, data, evaluation: SwingMath.Evaluation
 	if evaluation.PerfectContact then
 		data.Stats.Perfects += 1
 	end
+	RetentionService.Progress(player, data, "Swings", 1)
+	if evaluation.Perfect then
+		RetentionService.Progress(player, data, "Perfects", 1)
+	end
+	RetentionService.Progress(player, data, "Distance", distance)
 
 	Stats.Sync(player)
 
