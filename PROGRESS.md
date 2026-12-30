@@ -20,7 +20,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
-| (next) | **Generated sounds**: all 43 sounds + 3 music loops + 3 ambience loops synthesized from scratch (`tools/sound-gen`, original music), files in `assets/sounds/*.ogg`; `upload.py` uploads them via Open Cloud and writes the IDs into `Sounds.luau` (or `--set-ids` from `assets/sounds/ids.txt`) |
+| `5bb54fe` | **Generated sounds**: all 43 sounds + 3 music loops + 3 ambience loops synthesized from scratch (`tools/sound-gen`, original music), files in `assets/sounds/*.ogg`; `upload.py` uploads them via Open Cloud and writes the IDs into `Sounds.luau` (or `--set-ids` from `assets/sounds/ids.txt`) |
 | `fa6af89`+ | **Sound system** (`client/Sounds.luau`): all sounds wired with placeholder IDs (silent until set) - bat crack per hit quality, PERFECT explosion per bat Fx kind, slow-mo, flame loop on blazing balls, landing / meteor, Stadium crowd, swing clicks/cancel/streak, pet crate + reveal by rarity, record / wall smash, UI clicks, buy/sell/equip/travel, errors, music + ambience per world with crossfade, Music / Sound toggles under the HUD menu |
 | `2244d4d` | Pet markings painted flush on the skin (ray-traced onto the body ellipsoids), natural hind legs, darker kitten stripes |
 | `55230c7` | Movement locked from SWING until the follow-through ends; server always snaps the batter onto the spot; **Cancel swing** (button, Q, gamepad B, `SwingCancel` remote); **realistic pets** rebuilt (species presets, jointed legs, muzzles, eyes with iris/pupil/lid, fur, birds/crab/turtle/lizard detail), far pets culled |
