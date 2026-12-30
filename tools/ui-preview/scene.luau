@@ -2,7 +2,7 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, index, quests, daily, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
+	Scenes: hud, shop, shop_balls, pets, index, quests, daily, worlds, zones, store, store_products, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
 ]]
 
 local process = require("@lune/process")
@@ -182,6 +182,7 @@ local PANELS = {
 	worlds = "Worlds",
 	zones = "Zones",
 	store = "Store",
+	store_products = "Store",
 	shop_balls = "Shop",
 	quests = "Quests",
 	daily = "Daily",
@@ -190,6 +191,18 @@ local PANELS = {
 if PANELS[scene] then
 	Panels.Open(PANELS[scene])
 	local pressTab = ({ shop_balls = "Balls", index = "Index" })[scene]
+	if scene == "store_products" then
+		-- no scrolling here: drop the gamepass rows so the product rows move into view
+		for _, d in rt.playerGui:GetDescendants() do
+			if d:IsA("ScrollingFrame") then
+				for _, row in d:GetChildren() do
+					if row:IsA("GuiObject") and row.LayoutOrder > 0 and row.LayoutOrder < 50 then
+						row.Parent = nil
+					end
+				end
+			end
+		end
+	end
 	if pressTab then
 		for _, d in rt.playerGui:GetDescendants() do
 			if d:IsA("GuiButton") and d:GetAttribute("Tab") == pressTab then

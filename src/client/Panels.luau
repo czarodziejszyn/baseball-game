@@ -128,6 +128,24 @@ local function rowButton(frame: Frame, text: string, color: Color3, onClick: (()
 	}, onClick, { MaxText = 24 })
 end
 
+-- A small purple Studio-only shortcut left of the row's main button; the row's text makes room for it.
+local function studioButton(frame: Frame, text: string, onClick: () -> ())
+	for _, name in { "Title", "Subtitle" } do
+		local l = frame:FindFirstChild(name) :: TextLabel?
+		if l then
+			l.Size -= UDim2.fromOffset(104, 0)
+		end
+	end
+	return UI.button({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -158, 0.5, 0),
+		Size = UDim2.fromOffset(96, 32),
+		Text = text,
+		BackgroundColor3 = C.Purple,
+		Parent = frame,
+	}, onClick, { MaxText = 14, Radius = 8, Stroke = 2 })
+end
+
 local function sectionHeader(parent: Instance, order: number, text: string)
 	UI.label({
 		Name = "Section",
@@ -852,16 +870,9 @@ defs.Store = {
 					end)
 				end
 				if s.TestTools and not s.TestMode then
-					UI.button({
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -158, 0.5, 0),
-						Size = UDim2.fromOffset(96, 32),
-						Text = "Studio: toggle",
-						BackgroundColor3 = C.Purple,
-						Parent = frame,
-					}, function()
+					studioButton(frame, "Studio: toggle", function()
 						ClientState.Action("DebugTogglePass", key)
-					end, { MaxText = 14, Radius = 8, Stroke = 2 })
+					end)
 				end
 			end
 
@@ -884,11 +895,18 @@ defs.Store = {
 					icon .. product.Name,
 					product.Description
 				)
-				if s.TestTools then
+				if s.TestMode then
 					rowButton(frame, "FREE (test)", C.Blue, function()
 						ClientState.Action("DebugProduct", key)
 					end)
 				else
+					-- Studio: the R$ button opens Roblox's test purchase (no Robux charged) and runs the
+					-- real receipt code; "Studio: free" skips the prompt.
+					if s.TestTools then
+						studioButton(frame, "Studio: free", function()
+							ClientState.Action("DebugProduct", key)
+						end)
+					end
 					rowButton(frame, "R$ " .. product.PriceHint, C.Green, function()
 						if product.Id == 0 then
 							Notifications.Show(

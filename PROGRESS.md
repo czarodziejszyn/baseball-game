@@ -168,7 +168,9 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    - `Config.TestMode = false` (2026-12-30). Studio keeps test tools + its own save store.
    - Anti-cheat already in place: server-side swing maths + timing checks, action rate limit (10/s,
      burst 20), argument validation, boundary safety net, test actions refused outside test tools.
-   - USER TODO: create the 7 gamepasses and 3 developer products, paste their IDs into Config.
+   - Gamepasses + developer products created by the user (2026-12-30, icons from `tools/icon-gen`, prices =
+     PriceHint); IDs in Config. In Studio the R$ buttons open a test purchase (real receipt code, no Robux);
+     "Studio: free" / "Studio: toggle" skip the prompt. Not yet test-bought.
 5. **More content** - World 4 **Beach** DONE (2026-12-30, not yet seen in game): wall at 3M ft, unlock
    $5B + 1.0x Stadium wall, bar speed 1.4, 5 zones. Bats Driftwood / Coral / Tsunami, balls Beach Ball /
    Pearl / Sunstone (`Skins.luau`), 9 pets Sand Crab ... Pearl Pegasus (Secret) with `LOOKS`. Map
