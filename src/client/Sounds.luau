@@ -30,6 +30,7 @@
 ]]
 
 local RunService = game:GetService("RunService")
+local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -389,7 +390,54 @@ function Sounds.Start()
 				)
 			)
 		end
+		task.spawn(Sounds.CheckLoading)
 	end
+end
+
+-- Studio check: tries to load every sound and prints one report, so silent sounds aren't a mystery.
+-- (Roblox also prints its own "Failed to load sound ..." line with the exact reason above it.)
+function Sounds.CheckLoading()
+	local byId: { [string]: string } = {}
+	local ids = {}
+	for name, def in LIBRARY do
+		if hasId(def) then
+			byId[def.Id] = name
+			table.insert(ids, def.Id)
+		end
+	end
+	if #ids == 0 then
+		return
+	end
+	local failed = {}
+	local ok = 0
+	local success, err = pcall(function()
+		ContentProvider:PreloadAsync(ids, function(contentId: string, status: Enum.AssetFetchStatus)
+			if status == Enum.AssetFetchStatus.Success then
+				ok += 1
+			else
+				table.insert(failed, ("%s (%s, %s)"):format(byId[contentId] or "?", contentId, status.Name))
+			end
+		end)
+	end)
+	if not success then
+		warn("[Sounds] could not check the sounds: " .. tostring(err))
+		return
+	end
+	if #failed == 0 then
+		print(("[Sounds] all %d sounds loaded OK"):format(ok))
+		return
+	end
+	table.sort(failed)
+	warn(
+		("[Sounds] %d of %d sounds FAILED to load, %d OK. Usual causes:\n"):format(#failed, #ids, ok)
+			.. "  1) still in moderation - Creator Dashboard -> Creations -> Audio\n"
+			.. "  2) the place is not published, or is owned by someone else than the audio\n"
+			.. "     (File -> Publish to Roblox, with the same account/group that uploaded the sounds)\n"
+			.. "  3) the audio is not allowed in this experience - open the audio on the Creator Dashboard\n"
+			.. "     and check its permissions / which experiences may use it\n"
+			.. "  Failed: "
+			.. table.concat(failed, ", ")
+	)
 end
 
 return Sounds
