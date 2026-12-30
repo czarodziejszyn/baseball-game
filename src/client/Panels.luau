@@ -822,6 +822,7 @@ defs.Store = {
 				return Config.GamePasses[a].Order < Config.GamePasses[b].Order
 			end)
 
+			sectionHeader(list, 0, "⭐ Gamepasses - yours forever")
 			for i, key in keys do
 				local pass = Config.GamePasses[key]
 				local owned = s.Passes[key] == true
@@ -861,6 +862,43 @@ defs.Store = {
 					}, function()
 						ClientState.Action("DebugTogglePass", key)
 					end, { MaxText = 14, Radius = 8, Stroke = 2 })
+				end
+			end
+
+			-- Developer products: buy as often as you like
+			sectionHeader(list, 50, "💰 Cash & Boosts")
+			local productKeys = {}
+			for key in Config.DevProducts do
+				table.insert(productKeys, key)
+			end
+			table.sort(productKeys, function(a, b)
+				return Config.DevProducts[a].Order < Config.DevProducts[b].Order
+			end)
+			for i, key in productKeys do
+				local product = Config.DevProducts[key]
+				local icon = if product.LuckMinutes then "🍀 " else "💰 "
+				local frame = row(
+					list,
+					50 + i,
+					if product.LuckMinutes then C.Teal else C.Green,
+					icon .. product.Name,
+					product.Description
+				)
+				if s.TestTools then
+					rowButton(frame, "FREE (test)", C.Blue, function()
+						ClientState.Action("DebugProduct", key)
+					end)
+				else
+					rowButton(frame, "R$ " .. product.PriceHint, C.Green, function()
+						if product.Id == 0 then
+							Notifications.Show(
+								"This product isn't set up yet. Create it and put its ID in Config.DevProducts.",
+								"Error"
+							)
+							return
+						end
+						MarketplaceService:PromptProductPurchase(player, product.Id)
+					end)
 				end
 			end
 

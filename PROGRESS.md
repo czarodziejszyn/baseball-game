@@ -152,8 +152,16 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    luck x2 while a boost runs (day-7 reward). UI: tiles Quests + Daily (red dots), Daily pops up once
    per session, Pets panel tabs My Pets | Index (silhouettes), rebirth card in Worlds, luck chip.
    Logic unit-tested in Lune with a fake clock (all checks pass).
-4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,
-   luck boosts), ProfileStore or session locking for saves, more server-side anti-cheat checks.
+4. **Publish readiness** - DONE except what only the user can do:
+   - Session locking in `DataService` (`_Lock = { JobId, Time }` in the save; waits for / takes over
+     stale locks; a session whose lock was taken stops saving). Tested in Lune with fake servers.
+   - Developer products (`Config.DevProducts`: CashSmall, CashBig, LuckPotion) + `ProductService`
+     (ProcessReceipt, receipt ids remembered in data.Receipts, saved before PurchaseGranted). Store
+     section "Cash & Boosts"; free "test" buttons where test tools are on.
+   - `Config.TestMode = false` (2026-12-30). Studio keeps test tools + its own save store.
+   - Anti-cheat already in place: server-side swing maths + timing checks, action rate limit (10/s,
+     burst 20), argument validation, boundary safety net, test actions refused outside test tools.
+   - USER TODO: create the 7 gamepasses and 3 developer products, paste their IDs into Config.
 5. **More content** - World 4 (beach / city rooftop / Moon ideas) with its own theme, machine, bats,
    balls, pets. New worlds: add to `Worlds.luau` with a `Theme.Style`, a theme function in `Themes.luau`,
    a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.

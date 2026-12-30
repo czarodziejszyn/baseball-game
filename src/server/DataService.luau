@@ -2,9 +2,11 @@
 	DataService
 	Loads and saves player data with DataStoreService.
 
-	NOTE: This is a simple, prototype-grade saver (retries + autosave + save on leave/shutdown).
-	Before a public release, switch to ProfileStore (https://github.com/MadStudioRoblox/ProfileStore),
-	which adds session locking so data can't be overwritten when a player quickly switches servers.
+	Session locking: every save carries `_Lock = { JobId, Time }` - the server that owns the data right
+	now. A server loading a player whose data is locked by another live server waits (retrying) for that
+	server to save and release it; a lock older than LOCK_STALE seconds (crashed server) is taken over.
+	A server that finds its lock taken by someone else stops saving, so an old session can never
+	overwrite newer progress (e.g. when a player quickly switches servers).
 
 	To test saving in Studio: publish the place, then Game Settings -> Security -> "Enable Studio Access to API Services".
 
@@ -22,6 +24,10 @@ local Worlds = require(game.ReplicatedStorage.Shared.Worlds)
 local DataService = {}
 
 local AUTOSAVE_INTERVAL = 60
+local LOCK_STALE = 600 -- seconds: a lock this old belongs to a dead server (autosave refreshes it)
+local LOCK_RETRIES = 6 -- waits of LOCK_WAIT seconds for another server to release the data
+local LOCK_WAIT = 5
+local jobId = if game.JobId ~= "" then game.JobId else "studio-" .. tostring(math.random(1, 1e9))
 
 -- Real saves only in a live game with test mode off.
 local function storeName(): string
@@ -114,17 +120,37 @@ function DataService.Load(player: Player)
 
 	if store then
 		local success = false
-		for attempt = 1, 3 do
+		for attempt = 1, LOCK_RETRIES + 1 do
+			local lockedByOther = false
 			local ok, result = pcall(function()
-				return store:GetAsync(keyFor(player))
+				return (store :: DataStore):UpdateAsync(keyFor(player), function(old)
+					local lock = type(old) == "table" and old._Lock
+					if
+						lock
+						and lock.JobId ~= jobId
+						and os.time() - (lock.Time or 0) < LOCK_STALE
+						and attempt <= LOCK_RETRIES
+					then
+						lockedByOther = true
+						return nil -- another server still has it: don't write, try again shortly
+					end
+					local claimed = if type(old) == "table" then old else {}
+					claimed._Lock = { JobId = jobId, Time = os.time() }
+					return claimed
+				end)
 			end)
-			if ok then
+			if ok and not lockedByOther then
 				data = result
 				success = true
 				break
 			end
-			warn(("[DataService] Load attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(result)))
-			task.wait(2 * attempt)
+			if not ok then
+				warn(("[DataService] Load attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(result)))
+			end
+			if not player.Parent then
+				break
+			end
+			task.wait(LOCK_WAIT)
 		end
 		if not success then
 			-- Don't save over their real data with an empty profile.
@@ -132,11 +158,13 @@ function DataService.Load(player: Player)
 		end
 	end
 
-	if type(data) ~= "table" then
+	if type(data) ~= "table" or data.Version == nil then
+		-- brand new player (the fresh record only holds our lock)
 		data = defaultData()
 	else
 		reconcile(data, defaultData())
 	end
+	data._Lock = nil -- kept in the store only
 
 	if not canSave then
 		warn("[DataService] Data for " .. player.Name .. " will not be saved this session.")
@@ -151,24 +179,37 @@ function DataService.Get(player: Player)
 	return profile and profile.Data
 end
 
-function DataService.Save(player: Player)
+-- Saves and refreshes our lock (or releases it when `release` is true). If another server has taken
+-- the data over meanwhile, nothing is written and this session stops saving.
+function DataService.Save(player: Player, release: boolean?)
 	local profile = profiles[player]
 	if not profile or not profile.CanSave or not store then
 		return
 	end
 	profile.Data.LastOnline = os.time()
+	local stolen = false
 	local ok, err = pcall(function()
-		store:UpdateAsync(keyFor(player), function()
-			return profile.Data
+		(store :: DataStore):UpdateAsync(keyFor(player), function(old)
+			local lock = type(old) == "table" and old._Lock
+			if lock and lock.JobId ~= jobId then
+				stolen = true
+				return nil -- another server owns it now: keep their newer data
+			end
+			local copy = table.clone(profile.Data)
+			copy._Lock = if release then nil else { JobId = jobId, Time = os.time() }
+			return copy
 		end)
 	end)
 	if not ok then
 		warn("[DataService] Save failed for " .. player.Name .. ": " .. tostring(err))
+	elseif stolen then
+		profile.CanSave = false
+		warn("[DataService] " .. player.Name .. "'s data was taken over by another server; this session stops saving.")
 	end
 end
 
 function DataService.Release(player: Player)
-	DataService.Save(player)
+	DataService.Save(player, true) -- final save, and release the lock for the next server
 	profiles[player] = nil
 end
 
@@ -189,7 +230,7 @@ function DataService.Start()
 		for player in profiles do
 			pending += 1
 			task.spawn(function()
-				DataService.Save(player)
+				DataService.Save(player, true)
 				pending -= 1
 			end)
 		end

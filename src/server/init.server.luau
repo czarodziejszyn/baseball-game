@@ -22,6 +22,7 @@ local MapBuilder = require(script.MapBuilder)
 local BoundaryService = require(script.BoundaryService)
 local RetentionService = require(script.RetentionService)
 local LeaderboardService = require(script.LeaderboardService)
+local ProductService = require(script.ProductService)
 
 if Config.TestMode then
 	warn("[BaseballSim] TEST MODE is ON: everything is free. Set Config.TestMode = false before releasing!")
@@ -34,6 +35,7 @@ SwingService.Start()
 IncomeService.Start()
 BoundaryService.Start()
 LeaderboardService.Start()
+ProductService.Start()
 
 GamepassService.OnChanged(function(player)
 	if DataService.Get(player) then
@@ -202,6 +204,12 @@ function Actions.DebugCash(_player, data, amount)
 	end
 	data.Cash += math.clamp(num(amount) or 0, 0, 1e15)
 	return true
+end
+function Actions.DebugProduct(player, data, key)
+	if not Config.TestToolsEnabled() or not Config.DevProducts[str(key) or ""] then
+		return false, "Test tools are off"
+	end
+	return true, ProductService.Grant(player, data, key)
 end
 function Actions.DebugTogglePass(player, _data, key)
 	if not Config.TestToolsEnabled() or not Config.GamePasses[str(key) or ""] then

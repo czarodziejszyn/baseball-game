@@ -15,7 +15,7 @@ local Config = {}
 	  - the Store has "+$1M / +$1B" cash buttons
 	This also works in a published game (so friends can test with you), unlike the Studio-only tools.
 ]]
-Config.TestMode = true
+Config.TestMode = false -- off for the release build (Studio keeps its test tools; flip to true for free test servers)
 
 -- Test tools (free gamepass toggles, cash buttons) are available in test mode and always in Studio.
 function Config.TestToolsEnabled(): boolean
@@ -85,6 +85,41 @@ Config.GamePasses = {
 		Description = "Swing bars move 30% slower.",
 		PriceHint = 399,
 		Order = 7,
+	},
+}
+
+--[[
+	Developer products (Robux, can be bought again and again).
+	1. Creator Dashboard -> your experience -> Monetization -> Developer Products -> create each one.
+	2. Paste its ID into `Id` below (0 = not created yet: the Store says so instead of prompting).
+	Cash packs give `Minutes` of the player's current pet income (at least `MinCash`).
+]]
+Config.DevProducts = {
+	CashSmall = {
+		Id = 0,
+		Name = "Pile of Cash",
+		Description = "30 minutes of your pets' earnings, right now (at least $5K).",
+		Minutes = 30,
+		MinCash = 5000,
+		PriceHint = 49,
+		Order = 1,
+	},
+	CashBig = {
+		Id = 0,
+		Name = "Vault of Cash",
+		Description = "3 hours of your pets' earnings, right now (at least $50K).",
+		Minutes = 180,
+		MinCash = 50000,
+		PriceHint = 199,
+		Order = 2,
+	},
+	LuckPotion = {
+		Id = 0,
+		Name = "Luck Potion",
+		Description = "x2 luck for 30 minutes (more potions = more time).",
+		LuckMinutes = 30,
+		PriceHint = 99,
+		Order = 3,
 	},
 }
 
