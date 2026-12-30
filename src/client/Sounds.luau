@@ -3,11 +3,12 @@
 	Every sound in the game lives in the LIBRARY table below, so all IDs are in one place.
 
 	>>> PLACEHOLDERS <<<
-	Every Id is "rbxassetid://0" until a real sound is picked. A sound with no real Id is simply
-	silent, so the game works fine before the sounds are chosen.
-	To add a sound: find one in the Creator Store (Studio Toolbox -> Audio), copy its asset ID and
-	replace the 0, e.g. Id = "rbxassetid://1234567890". In Studio, the Output lists every sound that
-	still needs an Id when the game starts.
+	Every Id is "rbxassetid://0" until a real sound is set. A sound with no real Id is simply
+	silent, so the game works fine before the sounds are uploaded.
+	Every sound here has a generated file in assets/sounds/<Name>.ogg (made by tools/sound-gen).
+	Upload them and fill in the IDs with tools/sound-gen/upload.py (see tools/sound-gen/README.md),
+	or replace any single one with a Creator Store sound: Id = "rbxassetid://1234567890".
+	In Studio, the Output lists every sound that still needs an Id when the game starts.
 
 	Per sound:
 	  Id      asset id

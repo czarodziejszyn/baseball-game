@@ -20,6 +20,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
+| (next) | **Generated sounds**: all 43 sounds + 3 music loops + 3 ambience loops synthesized from scratch (`tools/sound-gen`, original music), files in `assets/sounds/*.ogg`; `upload.py` uploads them via Open Cloud and writes the IDs into `Sounds.luau` (or `--set-ids` from `assets/sounds/ids.txt`) |
 | `fa6af89`+ | **Sound system** (`client/Sounds.luau`): all sounds wired with placeholder IDs (silent until set) - bat crack per hit quality, PERFECT explosion per bat Fx kind, slow-mo, flame loop on blazing balls, landing / meteor, Stadium crowd, swing clicks/cancel/streak, pet crate + reveal by rarity, record / wall smash, UI clicks, buy/sell/equip/travel, errors, music + ambience per world with crossfade, Music / Sound toggles under the HUD menu |
 | `2244d4d` | Pet markings painted flush on the skin (ray-traced onto the body ellipsoids), natural hind legs, darker kitten stripes |
 | `55230c7` | Movement locked from SWING until the follow-through ends; server always snaps the batter onto the spot; **Cancel swing** (button, Q, gamepad B, `SwingCancel` remote); **realistic pets** rebuilt (species presets, jointed legs, muzzles, eyes with iris/pupil/lid, fur, birds/crab/turtle/lizard detail), far pets culled |
@@ -63,12 +64,13 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
-- **Pick the sounds**: every entry in `LIBRARY` in `src/client/Sounds.luau` has `rbxassetid://0` and a
-  comment describing the wanted sound. In Studio the Output lists the ones still missing. Then tune
-  volumes by ear in game.
+- **Upload the generated sounds** (`assets/sounds/*.ogg`) with `tools/sound-gen/upload.py` (API key) or by
+  hand + `--set-ids` - see `tools/sound-gen/README.md`. Then listen in game: tune `Volume`s in `LIBRARY`,
+  list sounds to redo (edit the function of the same name in `sfx.py` / `music.py`, regenerate, re-upload
+  with `--only Name`), or swap single ones for Creator Store sounds.
 
 ### Roadmap (agreed order: pets -> sound -> the rest)
-1. ~~Sound~~ - wired (see above); only the asset IDs and volume tuning are left.
+1. ~~Sound~~ - wired and generated (see above); only uploading, listening and volume tuning are left.
    Possible follow-ups: save the Music / Sound toggles (now per session only), pet sounds.
 2. **UI polish** - consistent styled panels (HUD, Shop, Pets, Store), rarity-colored cards, open/close
    animations, check on phone screens.
@@ -81,6 +83,8 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
 
 ### Unverified in game / watch list
+- Sounds: the generated files were never listened to (checked only by numbers and spectrograms:
+  levels, no clicks, seamless loops). `upload.py` is tested only against a fake server.
 - Sounds: never heard in game yet. Other players' hits and all landings are 3D (heard up to 250 studs
   from the camera), your own hits are 2D. Landings of your own Auto Swing far down the field may be
   too quiet to hear.

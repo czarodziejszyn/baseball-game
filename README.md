@@ -68,7 +68,8 @@ You can also set `Config.StudioGiveAllPasses = true`.
 | `src/client/SwingController.luau` | The 3-click swing UI |
 | `src/client/BallRenderer.luau` | Ball flight, follow camera, bat swing |
 | `src/client/PetFollower.luau` | Pets following players |
-| `src/client/Sounds.luau` | **All sound IDs** (placeholders until picked), music/ambience per world |
+| `src/client/Sounds.luau` | **All sound IDs** (placeholders until uploaded), music/ambience per world |
+| `tools/sound-gen/` | Generates every sound into `assets/sounds/`, uploads them and fills in the IDs |
 | `src/client/Hud.luau`, `Panels.luau` | HUD + Shop / Pets / Worlds / Zones / Store panels |
 
 **Adding a world:** add an entry to `Worlds.List` and a pet list in `Pets.luau` (`PET_LISTS[4]`).
