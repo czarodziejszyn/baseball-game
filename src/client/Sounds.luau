@@ -55,75 +55,75 @@ local LIBRARY: { [string]: SoundDef } = {
 	------------------------------------------------------------------
 	-- Batting
 	------------------------------------------------------------------
-	Pitch           = { Id = PLACEHOLDER, Volume = 0.35, Group = "Sfx", Vary = 0.05 }, -- machine shoots the ball (whoosh / pneumatic pop)
-	CrackPerfect    = { Id = PLACEHOLDER, Volume = 1.0,  Group = "Sfx", Vary = 0.03 }, -- huge, clean wooden crack
-	CrackGreat      = { Id = PLACEHOLDER, Volume = 0.85, Group = "Sfx", Vary = 0.05 }, -- solid crack
-	CrackGood       = { Id = PLACEHOLDER, Volume = 0.7,  Group = "Sfx", Vary = 0.06 }, -- normal bat hit (also Auto Swing)
-	CrackWeak       = { Id = PLACEHOLDER, Volume = 0.55, Group = "Sfx", Vary = 0.08 }, -- dull "tock", off the end of the bat
-	SlowMo          = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Sfx" },              -- PERFECT freeze: deep "bwoom" / time-stop
-	BallWhoosh      = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Sfx", Vary = 0.08 }, -- ball leaves the bat
-	BallFlame       = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Sfx", Looped = true }, -- loop: roaring fire behind blazing balls
-	Land            = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Sfx", Vary = 0.1 },  -- ball thuds into the grass
-	MeteorImpact    = { Id = PLACEHOLDER, Volume = 0.9,  Group = "Sfx", Vary = 0.05 }, -- PERFECT landing: boom + rumble
+	Pitch           = { Id = "rbxassetid://75813283163487", Volume = 0.35, Group = "Sfx", Vary = 0.05 }, -- machine shoots the ball (whoosh / pneumatic pop)
+	CrackPerfect    = { Id = "rbxassetid://95901971126795", Volume = 1.0,  Group = "Sfx", Vary = 0.03 }, -- huge, clean wooden crack
+	CrackGreat      = { Id = "rbxassetid://119518946669693", Volume = 0.85, Group = "Sfx", Vary = 0.05 }, -- solid crack
+	CrackGood       = { Id = "rbxassetid://85037199305666", Volume = 0.7,  Group = "Sfx", Vary = 0.06 }, -- normal bat hit (also Auto Swing)
+	CrackWeak       = { Id = "rbxassetid://125006070850146", Volume = 0.55, Group = "Sfx", Vary = 0.08 }, -- dull "tock", off the end of the bat
+	SlowMo          = { Id = "rbxassetid://132653702571239", Volume = 0.5,  Group = "Sfx" },              -- PERFECT freeze: deep "bwoom" / time-stop
+	BallWhoosh      = { Id = "rbxassetid://93961079042089", Volume = 0.4,  Group = "Sfx", Vary = 0.08 }, -- ball leaves the bat
+	BallFlame       = { Id = "rbxassetid://70437557463984", Volume = 0.5,  Group = "Sfx", Looped = true }, -- loop: roaring fire behind blazing balls
+	Land            = { Id = "rbxassetid://108296484154238", Volume = 0.5,  Group = "Sfx", Vary = 0.1 },  -- ball thuds into the grass
+	MeteorImpact    = { Id = "rbxassetid://105884922699395", Volume = 0.9,  Group = "Sfx", Vary = 0.05 }, -- PERFECT landing: boom + rumble
 
 	-- PERFECT contact explosion, one per bat effect kind (Skins.luau -> Fx.Kind)
-	ExplodeSparks   = { Id = PLACEHOLDER, Volume = 0.7,  Group = "Sfx" }, -- firework crackle
-	ExplodeFire     = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Sfx" }, -- fireball burst
-	ExplodeGold     = { Id = PLACEHOLDER, Volume = 0.7,  Group = "Sfx" }, -- shimmering coins / chime burst
-	ExplodeElectric = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Sfx" }, -- thunder clap / zap
-	ExplodeCrystal  = { Id = PLACEHOLDER, Volume = 0.7,  Group = "Sfx" }, -- glass shatter
-	ExplodePlasma   = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Sfx" }, -- sci-fi energy blast
-	ExplodeCosmic   = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Sfx" }, -- deep space boom with shimmer
+	ExplodeSparks   = { Id = "rbxassetid://97700698942251", Volume = 0.7,  Group = "Sfx" }, -- firework crackle
+	ExplodeFire     = { Id = "rbxassetid://127295900753873", Volume = 0.8,  Group = "Sfx" }, -- fireball burst
+	ExplodeGold     = { Id = "rbxassetid://74054830456767", Volume = 0.7,  Group = "Sfx" }, -- shimmering coins / chime burst
+	ExplodeElectric = { Id = "rbxassetid://74321957532647", Volume = 0.8,  Group = "Sfx" }, -- thunder clap / zap
+	ExplodeCrystal  = { Id = "rbxassetid://110180678317059", Volume = 0.7,  Group = "Sfx" }, -- glass shatter
+	ExplodePlasma   = { Id = "rbxassetid://72447818097191", Volume = 0.8,  Group = "Sfx" }, -- sci-fi energy blast
+	ExplodeCosmic   = { Id = "rbxassetid://94861410717106", Volume = 0.8,  Group = "Sfx" }, -- deep space boom with shimmer
 
 	-- Crowd (Stadium only)
-	CrowdCheer      = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ambient", Vary = 0.04 }, -- short cheer for a good hit
-	CrowdRoar       = { Id = PLACEHOLDER, Volume = 0.9,  Group = "Ambient" },              -- big roar: PERFECT / record / over the wall
+	CrowdCheer      = { Id = "rbxassetid://137154196606887", Volume = 0.6,  Group = "Ambient", Vary = 0.04 }, -- short cheer for a good hit
+	CrowdRoar       = { Id = "rbxassetid://90706914837945", Volume = 0.9,  Group = "Ambient" },              -- big roar: PERFECT / record / over the wall
 
 	------------------------------------------------------------------
 	-- Swing UI
 	------------------------------------------------------------------
-	SwingReady      = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ui" },              -- stepping up to bat
-	SwingClick      = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Ui" },              -- each of the 3 clicks (pitch rises per click)
-	SwingCancel     = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ui" },              -- swing cancelled
-	Streak          = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ui" },              -- PERFECT streak goes up (pitch rises with the streak)
+	SwingReady      = { Id = "rbxassetid://87578103813044", Volume = 0.4,  Group = "Ui" },              -- stepping up to bat
+	SwingClick      = { Id = "rbxassetid://71562698659291", Volume = 0.5,  Group = "Ui" },              -- each of the 3 clicks (pitch rises per click)
+	SwingCancel     = { Id = "rbxassetid://114559208003425", Volume = 0.4,  Group = "Ui" },              -- swing cancelled
+	Streak          = { Id = "rbxassetid://137761484660486", Volume = 0.6,  Group = "Ui" },              -- PERFECT streak goes up (pitch rises with the streak)
 
 	------------------------------------------------------------------
 	-- Rewards
 	------------------------------------------------------------------
-	CrateShake      = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ui", Vary = 0.1 }, -- pet ball wobbles
-	CrateOpen       = { Id = PLACEHOLDER, Volume = 0.7,  Group = "Ui" },             -- pet ball bursts open
-	RevealCommon    = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Ui" },             -- Common / Uncommon pet
-	RevealRare      = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ui" },             -- Rare / Epic pet
-	RevealLegendary = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Ui" },             -- Legendary / Mythical / Secret pet
-	NewDiscovery    = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ui" },             -- first time you get this pet
-	NewRecord       = { Id = PLACEHOLDER, Volume = 0.8,  Group = "Ui" },             -- new best distance fanfare
-	WallSmash       = { Id = PLACEHOLDER, Volume = 0.9,  Group = "Ui" },             -- past the end wall: next world!
+	CrateShake      = { Id = "rbxassetid://129265522096521", Volume = 0.4,  Group = "Ui", Vary = 0.1 }, -- pet ball wobbles
+	CrateOpen       = { Id = "rbxassetid://139143641261761", Volume = 0.7,  Group = "Ui" },             -- pet ball bursts open
+	RevealCommon    = { Id = "rbxassetid://74100207753096", Volume = 0.5,  Group = "Ui" },             -- Common / Uncommon pet
+	RevealRare      = { Id = "rbxassetid://120057321637723", Volume = 0.6,  Group = "Ui" },             -- Rare / Epic pet
+	RevealLegendary = { Id = "rbxassetid://92523328347909", Volume = 0.8,  Group = "Ui" },             -- Legendary / Mythical / Secret pet
+	NewDiscovery    = { Id = "rbxassetid://75653830051619", Volume = 0.6,  Group = "Ui" },             -- first time you get this pet
+	NewRecord       = { Id = "rbxassetid://131616525469699", Volume = 0.8,  Group = "Ui" },             -- new best distance fanfare
+	WallSmash       = { Id = "rbxassetid://92213118852999", Volume = 0.9,  Group = "Ui" },             -- past the end wall: next world!
 
 	------------------------------------------------------------------
 	-- Menus
 	------------------------------------------------------------------
-	Click           = { Id = PLACEHOLDER, Volume = 0.35, Group = "Ui", Gap = 0.05 }, -- any button
-	Purchase        = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ui" },             -- bought a bat / ball / world (cash register)
-	Sell            = { Id = PLACEHOLDER, Volume = 0.5,  Group = "Ui" },             -- sold pets (coins)
-	Equip           = { Id = PLACEHOLDER, Volume = 0.45, Group = "Ui" },             -- equipped something
-	Travel          = { Id = PLACEHOLDER, Volume = 0.6,  Group = "Ui" },             -- teleport to another world
-	Error           = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ui", Gap = 0.3 },  -- not enough cash etc.
+	Click           = { Id = "rbxassetid://107738314432383", Volume = 0.35, Group = "Ui", Gap = 0.05 }, -- any button
+	Purchase        = { Id = "rbxassetid://131702889358490", Volume = 0.6,  Group = "Ui" },             -- bought a bat / ball / world (cash register)
+	Sell            = { Id = "rbxassetid://103584287724512", Volume = 0.5,  Group = "Ui" },             -- sold pets (coins)
+	Equip           = { Id = "rbxassetid://77757933002349", Volume = 0.45, Group = "Ui" },             -- equipped something
+	Travel          = { Id = "rbxassetid://78518264820148", Volume = 0.6,  Group = "Ui" },             -- teleport to another world
+	Error           = { Id = "rbxassetid://134561444347120", Volume = 0.4,  Group = "Ui", Gap = 0.3 },  -- not enough cash etc.
 
 	------------------------------------------------------------------
 	-- Music: 3 tracks per world (~1.5 min each, with an intro and an ending) and ambience loops
 	------------------------------------------------------------------
-	MusicBackyard1  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Lazy Afternoon": guitar + e-piano, chill
-	MusicBackyard2  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Lemonade Stand": lo-fi beat, Rhodes, flute
-	MusicBackyard3  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Hammock Swing": ukulele, marimba, whistle
-	MusicSandlot1   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Sandlot Heroes": chiptune-flavoured, bouncy
-	MusicSandlot2   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Bike Ride": bright indie/surf guitar
-	MusicSandlot3   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Bubblegum Bounce": funky clav + slap bass
-	MusicStadium1   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Seventh Inning": ballpark organ
-	MusicStadium2   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
-	MusicStadium3   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
-	AmbientBackyard = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
-	AmbientSandlot  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Ambient", Looped = true }, -- kids playing far away, cicadas
-	AmbientStadium  = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ambient", Looped = true }, -- crowd murmur
+	MusicBackyard1  = { Id = "rbxassetid://112944036121606", Volume = 0.3,  Group = "Music" }, -- "Lazy Afternoon": guitar + e-piano, chill
+	MusicBackyard2  = { Id = "rbxassetid://86572512102673", Volume = 0.3,  Group = "Music" }, -- "Lemonade Stand": lo-fi beat, Rhodes, flute
+	MusicBackyard3  = { Id = "rbxassetid://82646757844660", Volume = 0.3,  Group = "Music" }, -- "Hammock Swing": ukulele, marimba, whistle
+	MusicSandlot1   = { Id = "rbxassetid://121621050661071", Volume = 0.3,  Group = "Music" }, -- "Sandlot Heroes": chiptune-flavoured, bouncy
+	MusicSandlot2   = { Id = "rbxassetid://105024248514700", Volume = 0.3,  Group = "Music" }, -- "Bike Ride": bright indie/surf guitar
+	MusicSandlot3   = { Id = "rbxassetid://138243422944350", Volume = 0.3,  Group = "Music" }, -- "Bubblegum Bounce": funky clav + slap bass
+	MusicStadium1   = { Id = "rbxassetid://103950373270206", Volume = 0.3,  Group = "Music" }, -- "Seventh Inning": ballpark organ
+	MusicStadium2   = { Id = "rbxassetid://82266108490775", Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
+	MusicStadium3   = { Id = "rbxassetid://113910545421856", Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
+	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
+	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- kids playing far away, cicadas
+	AmbientStadium  = { Id = "rbxassetid://97384761646574", Volume = 0.4,  Group = "Ambient", Looped = true }, -- crowd murmur
 }
 
 -- Theme.Style -> playlist / ambience. New worlds: add their tracks + ambience above and a line here.
