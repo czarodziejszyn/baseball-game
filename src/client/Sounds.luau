@@ -81,8 +81,8 @@ local LIBRARY: { [string]: SoundDef } = {
 	ExplodeCosmic   = { Id = "rbxassetid://94861410717106", Volume = 0.8,  Group = "Sfx" }, -- deep space boom with shimmer
 
 	-- Crowd (Stadium only)
-	CrowdCheer      = { Id = "rbxassetid://137154196606887", Volume = 0.6,  Group = "Ambient", Vary = 0.04 }, -- short cheer for a good hit
-	CrowdRoar       = { Id = "rbxassetid://90706914837945", Volume = 0.9,  Group = "Ambient" },              -- big roar: PERFECT / record / over the wall
+	CrowdCheer      = { Id = "rbxassetid://137154196606887", Volume = 0.4,  Group = "Ambient", Vary = 0.04 }, -- short cheer for a GREAT hit
+	CrowdRoar       = { Id = "rbxassetid://90706914837945", Volume = 0.6,  Group = "Ambient" },              -- big roar: PERFECT / record / over the wall
 
 	------------------------------------------------------------------
 	-- Swing UI
@@ -128,7 +128,7 @@ local LIBRARY: { [string]: SoundDef } = {
 	MusicStadium3   = { Id = "rbxassetid://113910545421856", Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
 	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
 	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- breeze, trees, birds, distant bat knocks
-	AmbientStadium  = { Id = "rbxassetid://97384761646574", Volume = 0.4,  Group = "Ambient", Looped = true }, -- crowd murmur
+	AmbientStadium  = { Id = "rbxassetid://97384761646574", Volume = 0.25, Group = "Ambient", Looped = true }, -- breeze, far crowd air, a clap chant (no voices)
 }
 
 -- Theme.Style -> playlist / ambience. New worlds: add their tracks + ambience above and a line here.

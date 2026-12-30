@@ -29,7 +29,7 @@ from dsp import (
     triangle_bl,
     fold_tail,
 )
-from sfx import babble, clap, thump
+from sfx import clap, thump
 
 MUSIC = {}
 
@@ -309,23 +309,29 @@ def AmbientSandlot(rng):
 
 @track
 def AmbientStadium(rng):
-    """Crowd murmur with the odd clap and whistle."""
+    """Quiet open-air stadium between hits: breeze, a faint distant crowd 'air' (filtered noise, no
+    voices), scattered claps, and once per loop a distant clapping chant (clap, clap, clap-clap-clap).
+    No synthetic voices: a constant murmur sounded weird and covered the music. The crowd shouts
+    only on good hits (CrowdCheer / CrowdRoar)."""
     L = 40.0
-    crowd = babble(L, rng, voices=70)
-    for ch in range(2):
-        crowd[:, ch] = circ(crowd[:, ch], lambda x: lowpass(x, 2800))
-    crowd /= np.max(np.abs(crowd))
-    buf = crowd * 0.8
-    buf += stereo_bed(L, rng, lambda x: lowpass(x, 900), 0.25, 0.8 + 0.2 * loop_lfo(L, 3))
-    for _ in range(4):  # small bursts of clapping somewhere in the stands
+    buf = np.zeros((n_of(L), 2))
+    buf += stereo_bed(L, rng, lambda x: lowpass(x, 380), 0.8, 0.5 + 0.5 * loop_lfo(L, 2))  # breeze
+    buf += stereo_bed(L, rng, lambda x: bandpass(x, 250, 1400), 0.10, 0.7 + 0.3 * loop_lfo(L, 3, 1.0))  # far crowd air
+    for _ in range(5):  # a few people clapping here and there
         at = rng.uniform(0, L)
         side = rng.uniform(-1, 1)
-        for k in range(rng.integers(8, 20)):
-            mix_into(buf, pan(clap(rng, 0.6), side + rng.uniform(-0.2, 0.2)), at + k * rng.uniform(0.12, 0.3), 0.12, wrap=True)
-    for _ in range(3):
-        d = rng.uniform(0.5, 1.0)
-        tt = time(d)
-        f = rng.uniform(2300, 3100) * (1 + 0.1 * np.sin(np.pi * tt / d))
-        mix_into(buf, pan(np.sin(phase_of(f, len(tt))) * np.sin(np.pi * tt / d), rng.uniform(-0.8, 0.8)), rng.uniform(0, L), 0.05, wrap=True)
-    return finish_ambient(buf, L, rng, 2.2, 0.45)
+        for k in range(rng.integers(4, 10)):
+            mix_into(buf, pan(clap(rng, 0.5), side + rng.uniform(-0.2, 0.2)), at + k * rng.uniform(0.15, 0.35), 0.06, wrap=True)
+    # the chant: the whole stand claps a rhythm together, 3 times, far away
+    beat = 0.5
+    pattern = [0, 1, 2, 2.5, 3]  # clap . clap . clap-clap-clap
+    start = rng.uniform(5, 25)
+    for rep in range(3):
+        for b in pattern:
+            t0 = start + (rep * 5 + b) * beat
+            for _ in range(35):  # many hands, never exactly together
+                mix_into(buf, pan(clap(rng, 0.45), rng.uniform(-1, 1)), t0 + rng.normal(0, 0.018), 0.06 * (0.8 + 0.2 * rep), wrap=True)
+    for ch in range(2):
+        buf[:, ch] = circ(buf[:, ch], lambda x: lowpass(x, 4500))  # distance
+    return finish_ambient(buf, L, rng, 2.4, 0.5)
 
