@@ -417,6 +417,53 @@ function Themes.Backyard(ctx: Context)
 		end
 	end
 
+	-- Near the far end: a treehouse on the right, vegetable gardens on the left
+	local treeBase = at(ctx, 118, 0, ctx.wallZ - 120)
+	Props.tree(ctx.model, treeBase, 1.9, rng)
+	Props.part({
+		Name = "TreehouseFloor",
+		Size = Vector3.new(14, 0.8, 14),
+		CFrame = CFrame.new(treeBase + Vector3.new(0, 11, 0)),
+		Material = Enum.Material.WoodPlanks,
+		Color = rgb(160, 115, 75),
+		Parent = ctx.model,
+	})
+	Props.house(
+		ctx.model,
+		CFrame.lookAt(treeBase + Vector3.new(0, 11.4, 0), treeBase + Vector3.new(-10, 11.4, 0)),
+		10,
+		9,
+		rgb(200, 80, 60),
+		rgb(70, 90, 60),
+		rng,
+		1,
+		true
+	)
+	for _, dz in { -5, 5 } do -- ladder rails
+		Props.post(
+			ctx.model,
+			treeBase + Vector3.new(-7.5, 0, dz * 0.3),
+			11,
+			0.3,
+			{ Material = Enum.Material.Wood, Color = rgb(140, 100, 65) }
+		)
+	end
+	for row = 0, 4 do
+		local z = ctx.wallZ - 220 + row * 9
+		Props.strip(ctx.model, ctx.origin, -118, 0.2, z - 2.5, z + 2.5, 34, 0.4, {
+			Name = "GardenBed",
+			Material = Enum.Material.Ground,
+			Color = rgb(100, 70, 45),
+		})
+		for k = 0, 6 do
+			Props.ball(ctx.model, at(ctx, -133 + k * 5, 1.2, z), 2.2, {
+				Name = "Veggie",
+				Material = Enum.Material.Grass,
+				Color = if row % 2 == 0 then rgb(70, 150, 60) else rgb(110, 170, 50),
+			})
+		end
+	end
+
 	-- Green hills with woods all around, and a pond among them on the left
 	Ground.Lake(at(ctx, -318, 0, 520), 70, 150, 6)
 	horizon(ctx, Enum.Material.Grass, function(base, scale)
@@ -668,6 +715,57 @@ function Themes.Sandlot(ctx: Context)
 		end
 	end
 
+	-- Down the long field: roadside billboards and bits of neighbourhood (shacks, old cars, tires)
+	local billboards = {
+		{ "FRESH LEMONADE 25c", rgb(250, 210, 60), rgb(200, 60, 40) },
+		{ "JOE'S AUTO REPAIR", rgb(40, 110, 200), rgb(255, 255, 255) },
+		{ "SUNNY DAY ICE CREAM", rgb(240, 120, 150), rgb(255, 255, 255) },
+		{ "CORNER STORE - OPEN 24/7", rgb(50, 160, 90), rgb(255, 255, 255) },
+		{ "LITTLE LEAGUE TRYOUTS SAT", rgb(250, 250, 245), rgb(200, 40, 40) },
+	}
+	for i, z in Props.steps(420, ctx.wallZ - 100, 380, 9999, 380) do
+		local side = if i % 2 == 0 then -1 else 1
+		local spec = billboards[i % #billboards + 1]
+		local board = ctx.sign(
+			ctx.model,
+			facing(ctx, side * 170, z, 0, z) * CFrame.new(0, 26, 0),
+			Vector3.new(48, 16, 1),
+			spec[2],
+			spec[1],
+			spec[3]
+		)
+		board.Material = Enum.Material.SmoothPlastic
+		for _, dx in { -16, 16 } do
+			Props.post(ctx.model, (board.CFrame * CFrame.new(dx, -8, 1)).Position - Vector3.new(0, 18, 0), 18, 1, {
+				Material = Enum.Material.Wood,
+				Color = rgb(120, 90, 60),
+			})
+		end
+	end
+	local shackColors = { rgb(150, 80, 60), rgb(90, 120, 150), rgb(200, 170, 110), rgb(110, 140, 90) }
+	for i, z in Props.steps(250, ctx.wallZ - 60, 230, 9999, 230) do
+		local side = if i % 2 == 0 then 1 else -1
+		local x = side * rng:NextNumber(100, 130)
+		local kind = i % 3
+		if kind == 0 then
+			Props.house(
+				ctx.model,
+				facing(ctx, x, z, 0, z),
+				12,
+				10,
+				shackColors[rng:NextInteger(1, #shackColors)],
+				rgb(90, 85, 80),
+				rng,
+				1,
+				true
+			)
+		elseif kind == 1 then
+			Props.car(ctx.model, facing(ctx, x, z, x + 10, z + 30), rgb(150, 110, 80), true)
+		else
+			Props.tires(ctx.model, at(ctx, x, 0, z), rng:NextInteger(3, 5))
+		end
+	end
+
 	-- Junk: tire piles and barrels along the fences, trees further out (some green, some dry)
 	for _, side in { -1, 1 } do
 		for _, z in Props.steps(80, math.min(ctx.mapLength, 800), 110, 800, 110) do
@@ -754,7 +852,7 @@ local function sideStands(ctx: Context, side: number, seatColor: Color3)
 		Material = Enum.Material.Fabric,
 		Color = ctx.world.Theme.Wall,
 	})
-	for i, z in Props.steps(-20, math.min(ctx.wallZ - 30, 500), 40, 500, 40) do
+	for i, z in Props.steps(-20, ctx.wallZ - 30, 40, 500, 150) do
 		local board = ctx.sign(
 			ctx.model,
 			CFrame.lookAt(at(ctx, side * (STANDS_FRONT - 1.1), 2.5, z), at(ctx, 0, 2.5, z)),
@@ -893,6 +991,22 @@ local function lightTower(ctx: Context, base: Vector3, aimAt: Vector3)
 	local top = base + Vector3.new(0, 28, 0)
 	local frame = CFrame.lookAt(top + Vector3.new(0, 4, 0), aimAt)
 	Props.part({ Size = Vector3.new(14, 8, 1), CFrame = frame, Color = rgb(60, 62, 70), Parent = ctx.model })
+	-- a soft glow around the lamp panel (the field itself is lit by the floodlights in Themes.Stadium)
+	local glowHolder = Props.part({
+		Name = "LampGlow",
+		Size = Vector3.new(1, 1, 1),
+		CFrame = frame * CFrame.new(0, 0, -3),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = ctx.model,
+	})
+	local glow = Instance.new("PointLight")
+	glow.Range = 24
+	glow.Brightness = 2
+	glow.Color = rgb(255, 244, 220)
+	glow.Shadows = false
+	glow.Parent = glowHolder
 	for row = 0, 2 do
 		for col = 0, 4 do
 			Props.part({
@@ -958,7 +1072,8 @@ local function crowdBlocks(ctx: Context, side: number, zStart: number, zEnd: num
 		local y = (i + 1) * TIER_RISE
 		local z = zStart
 		while z < zEnd do
-			local len = rng:NextNumber(16, 28)
+			-- further away the blocks get longer (same look from the field, far fewer parts)
+			local len = rng:NextNumber(16, 28) * (if z > 1500 then 2.2 else 1)
 			if rng:NextNumber() < 0.8 then
 				Props.part({
 					Name = "CrowdBlock",
@@ -1064,7 +1179,7 @@ function Themes.Stadium(ctx: Context)
 	for _, side in { -1, 1 } do
 		sideStands(ctx, side, seatColor)
 		crowd(ctx, side, -30, 160)
-		crowdBlocks(ctx, side, 160, math.min(ctx.wallZ, 1500))
+		crowdBlocks(ctx, side, 160, math.min(ctx.wallZ, 3000))
 		dugout(ctx, side, -36, -14)
 		for _, z in Props.steps(0, math.min(ctx.wallZ, 1600), 320, 1600, 320) do
 			lightTower(ctx, at(ctx, side * (STANDS_FRONT + TIERS * TIER_DEPTH + 1), 32, z), at(ctx, 0, 0, z + 120))
@@ -1124,6 +1239,44 @@ function Themes.Stadium(ctx: Context)
 	backNet.CFrame = CFrame.new(at(ctx, 0, 5 + 8, -49.5))
 	backNet.Parent = ctx.model
 	Props.part(backNet)
+
+	-- Floodlights: real lights (Future lighting) shining down on the plates and the near field from above
+	-- both sides - visible in the Stadium's dusk look (client WorldLook). No shadows, to keep it fast.
+	for _, side in { -1, 1 } do
+		for _, z in { -30, 15, 60, 110, 160 } do
+			local holder = Props.part({
+				Name = "Floodlight",
+				Size = Vector3.new(1, 1, 1),
+				CFrame = CFrame.lookAt(at(ctx, side * (ctx.half - 5), 46, z), at(ctx, side * 10, 0, z + 10)),
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				Parent = ctx.model,
+			})
+			local light = Instance.new("SpotLight")
+			light.Face = Enum.NormalId.Front
+			light.Angle = 90
+			light.Range = 60
+			light.Brightness = 2.2
+			light.Color = rgb(255, 246, 228)
+			light.Shadows = false
+			light.Parent = holder
+		end
+	end
+
+	-- Sponsor panels on the outfield wall
+	local panelColors = { rgb(230, 50, 50), rgb(40, 110, 220), rgb(250, 200, 40), rgb(40, 170, 90), rgb(250, 250, 250) }
+	for i = -2, 2 do
+		local board = ctx.sign(
+			ctx.model,
+			CFrame.new(at(ctx, i * 28, 8, ctx.wallZ - 1.7)),
+			Vector3.new(24, 7, 0.3),
+			panelColors[(i + 2) % #panelColors + 1],
+			SPONSORS[(i + 5) % #SPONSORS + 1],
+			if i == 2 then rgb(200, 30, 40) else rgb(255, 255, 255)
+		)
+		board.Material = Enum.Material.SmoothPlastic
+	end
 
 	-- Flags along the top of both grandstands
 	local back = STANDS_FRONT + TIERS * TIER_DEPTH

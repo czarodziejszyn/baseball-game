@@ -107,6 +107,12 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    pet turns on a pedestal, sparkles for Legendary+, name card like the Pets cards. Preview scenes
    reveal_drop / reveal_shake / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
    Possible next: save the sound toggles, 5 pet cards per row on phones, shine on Legendary+ cards.
+2d. **Long autonomous run (user, 2026-12-30): "polish the arena and do everything left, I'll judge it all"**
+   - Arena polish DONE: per-world look on the client (`client/WorldLook.luau`: Backyard midday,
+     Sandlot golden afternoon, Stadium dusk with real floodlights + tower glow); zone signs and distance
+     markers raised on posts above the (now taller) fences, padded sign text; Stadium crowd to 3000
+     studs, ad boards the whole way, outfield-wall sponsor panels; Sandlot billboards, shacks, old cars,
+     tires down the long field; Backyard treehouse + vegetable gardens near the end.
 2c. **Feedback round 2026-12-30 (done, not yet seen in game)**: gloves are now a 1.08x copy of the
    player's own hand mesh in leather (fits any hand shape; R6 keeps the box glove). Pets follow freely
    (`PetFollower`): personal leash 4.5-9 studs (0.7x while walking), walk only when too far, stop and

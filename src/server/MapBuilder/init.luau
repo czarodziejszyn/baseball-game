@@ -59,7 +59,29 @@ local function sign(parent: Instance, cframe: CFrame, size: Vector3, color: Colo
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2
 	stroke.Parent = label
+	local pad = Instance.new("UIPadding") -- keep the text off the board's edges
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.PaddingTop = UDim.new(0.06, 0)
+	pad.PaddingBottom = UDim.new(0.06, 0)
+	pad.Parent = label
 	return board
+end
+
+-- Two posts holding up a raised sign board (from the ground to the board's bottom edge).
+local function signPosts(parent: Instance, board: BasePart, color: Color3)
+	local bottom = board.CFrame.Position.Y - board.Size.Y / 2
+	for _, sx in { -0.38, 0.38 } do
+		local p = (board.CFrame * CFrame.new(sx * board.Size.X, 0, 0.8)).Position
+		part({
+			Name = "SignPost",
+			Size = Vector3.new(0.8, bottom + 0.5, 0.8),
+			CFrame = CFrame.new(p.X, (bottom + 0.5) / 2, p.Z),
+			Material = Enum.Material.Metal,
+			Color = color,
+			Parent = parent,
+		})
+	end
 end
 
 local function rarityList(odds: { [string]: number }): string
@@ -289,13 +311,15 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 				rarest = rarity
 			end
 		end
-		sign(
+		-- raised on posts so the whole board shows above the side fences
+		local zoneSign = sign(
 			model,
-			CFrame.new(origin + Vector3.new(side * (width / 2 + 12), 10, zStart + 1)),
-			Vector3.new(22, 20, 1),
+			CFrame.new(origin + Vector3.new(side * (width / 2 + 12), 22, zStart + 1)),
+			Vector3.new(22, 18, 1),
 			Pets.RarityColor[rarest]:Lerp(Color3.new(0, 0, 0), 0.15), -- the zone's rarest pet
 			("ZONE %d\n%s+\n%s"):format(i, Format.Distance(zone.Min), rarityList(zone.Odds))
 		)
+		signPosts(model, zoneSign, Color3.fromRGB(70, 72, 80))
 	end
 
 	-- Beyond the wall: keeps going as far as the longest possible hit in this world
@@ -322,14 +346,15 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 				Transparency = 0.3,
 				Parent = model,
 			})
-			sign(
+			local marker = sign(
 				model,
-				CFrame.new(origin + Vector3.new(width / 2 + 3, 3, z)),
+				CFrame.new(origin + Vector3.new(width / 2 + 3, 14, z)),
 				Vector3.new(10, 4, 0.5),
 				Color3.fromRGB(255, 255, 255),
 				Format.Distance(markerDistance),
 				Color3.fromRGB(30, 30, 30)
 			)
+			signPosts(model, marker, Color3.fromRGB(90, 92, 100)) -- above the fence line
 		end
 	end
 
