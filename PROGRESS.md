@@ -71,7 +71,9 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
   `Sounds.luau`. The user approved the music "for now". Next: listen in game, tune `Volume`s in `LIBRARY`,
   list sounds to redo (edit the function of the same name in `sfx.py` / `music.py` / `songs.py`,
   regenerate, re-upload with `upload.py --only Name`, then get the new ids.txt from the user).
-- Sync rule: the user runs upload.py in their copy, commits there, and uploads `ids.txt`; it is copied here
+- Sync rule (preferred): the user commits in their copy and uploads a bundle
+  (`git bundle create my-changes.bundle <last shared commit>..main`); fetch it, check the diff, fast-forward.
+- Older sync rule: the user runs upload.py in their copy, commits there, and uploads `ids.txt`; it is copied here
   with LF line endings (the user is on Windows; their git stores LF) + `--set-ids`, so both copies make
   the same change and pulls merge cleanly. A CRLF copy once caused an add/add conflict on ids.txt.
 
@@ -93,7 +95,7 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
   breeze + faint crowd air + scattered claps + a distant clap chant once per loop, Volume 0.25. Crowd only
   reacts to GREAT (cheer) and PERFECT / record / over the wall (roar), quieter (0.4 / 0.6). The synthetic
   voices are the weakest generated sounds: avoid constant voice layers; prefer claps for crowd texture.
-  AmbientStadium needs re-uploading (new file) - user pulls first, then `upload.py --only AmbientStadium`.
+  New AmbientStadium uploaded by the user (ID 72532877346239, 2026-12-30); not yet reviewed in game.
 - Sounds play in game once the place is **published** by the same owner as the audio (unpublished
   Baseplate = silent). User reported sounds a bit late in Studio: fixed by preloading all sounds at start,
   pooling 2D one-shots (no new Sound per play) and playing UI clicks on press. Not yet re-checked by the user.
