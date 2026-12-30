@@ -1,7 +1,53 @@
 # Progress & handoff
 
-Status of the Baseball Simulator as of **2026-12-30**, for picking up in a new session.
+Status of the Baseball Simulator as of **2026-12-30 (end of session)**, for picking up in a new session.
 Read this together with `README.md` (setup, core loop, where things are).
+
+## START HERE (next session)
+
+**Where we are:** the game is feature-complete for a first public launch and the user is in the middle
+of the launch steps. Last shared commit: see `git log -1` (the user's copy and ours were identical at
+`b9039bf` + this doc update). Everything from the long run (arena polish, retention, publish readiness,
+World 4 Beach, tutorial, menu icons, Beach music, promo art) is committed; most of it has NOT been
+seen in Studio yet, so expect a round of bug / polish feedback first.
+
+**Game today:** 4 worlds (Backyard, Sandlot, Stadium, Beach), 36 pets (9 per world, Common..Secret),
+3 bats + 3 balls per world, swing = 3 timed clicks (power, aim up/down, aim sideways), pets earn cash
+per second, daily reward (7-day streak), 3 daily quests, rebirth, pet index bonus, global leaderboards,
+first-time tutorial, 7 gamepasses + 3 developer products (real IDs in `Config.luau`), full original
+sound + 3 music tracks per world, per-world lighting, real barriers, session-locked saves.
+
+**Launch checklist (user's side, 2026-12-30):**
+- [x] Gamepasses + developer products created, IDs in Config (icons: `assets/icons/passes/`)
+- [x] All sounds uploaded (incl. AmbientBeach, MusicBeach1-3)
+- [~] Experience Questionnaire - in progress. Answers we agreed (they must stay true):
+      digital purchases = YES (Robux passes/products); paid random items / probability-based purchases =
+      **YES** (Lucky, Super Lucky and Luck Potion raise the odds of rare pets; the odds are shown in the
+      Zones panel, incl. the player's luck); trading for real money / Robux = NO; cash-out rewards,
+      crypto, NFTs = NO.
+      If a purchase that gives random items (eggs, crates) is ever added, the odds must be shown.
+- [ ] Game icon + 4 thumbnails (`assets/icons/game/`): Studio -> File -> Game Settings -> Basic Info
+      (also description, genre Simulation, devices Computer/Phone/Tablet; console untested)
+- [ ] Allow Copying off (place settings on create.roblox.com; default off)
+- [ ] Test in Studio: tutorial (Store -> Test tools -> "Tutorial again"), a test purchase of a pass
+      and a product, Beach music + world, phone emulator
+- [ ] Publish (Alt+P), Game Settings -> Permissions -> Public, quiet test with friends, then promote
+
+**Next session, in order:**
+1. Fix whatever the user reports from Studio / the first public test (bugs first, then looks).
+2. Watch early numbers with the user (Creator Dashboard: retention D1/D7, session length, errors in
+   the Developer Console) and tune: progression speed (world unlock costs, bat/ball prices in
+   `Worlds.luau`), quest/daily rewards (`Retention.luau`), rebirth cost. Nothing has been playtested
+   for balance.
+3. Phone performance check (Stadium ~6.1k parts, Beach ~4.7k; pets up to 191 parts each).
+4. Post-launch ideas (not started, ask the user which first): promo codes, group reward, save the
+   Music/Sound toggles, a 5th world (city rooftop / Moon), trading (would change the questionnaire!),
+   pet sounds, gamepad support check, proper thumbnails from real Studio screenshots
+   (`tools/icon-gen/promo.py --shot`).
+
+**Working rules with this user:** they test on Windows in Studio + the Roblox player and judge by
+look/feel; show before/after with the preview tools; keep them in the loop with short plain-language
+summaries. Never ask for or store the Open Cloud API key.
 
 ## How code gets to the game
 
@@ -19,6 +65,9 @@ Read this together with `README.md` (setup, core loop, where things are).
     every screen at desktop + phone size (`./render_all.sh`). Lune is at `~/.cargo/bin/lune`.
   - **Map preview** in `tools/map-preview/` (Lune + numpy): runs the real MapBuilder and renders
     each world from the plate, down the field and from above. See its README.
+  - **Sound generator** `tools/sound-gen/` (numpy/scipy/ffmpeg): every sound + the music, `upload.py`
+    (Open Cloud; the user runs it with their own key, `--only Name1,Name2`).
+  - **Icon / promo art** `tools/icon-gen/`: pass icons (`passes.py`), game icon + thumbnails (`promo.py`).
   - UI rule learned: `UI.button` already has a UIScale (press animation) - never `UI.scaled` a button
     directly (Roblox uses one UIScale per object); scale a frame around it. TextScaled text wraps.
 
@@ -79,23 +128,14 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
-- Beach music uploaded by the user (2026-12-30, IDs in ids.txt / Sounds.luau); not yet heard in game.
-  (`MUSIC_FALLBACK` in Sounds.luau only matters for future worlds whose tracks aren't uploaded yet.)
-- Upload the game icon + thumbnails (`assets/icons/game/`) on the Creator Dashboard (Places -> ... /
-  experience Configure -> Icon, Thumbnails). Own Studio screenshots can be turned into thumbnails with
-  `tools/icon-gen/promo.py --shot`.
-- AmbientBeach uploaded by the user (ID 91580909023348, 2026-12-30); not yet heard in game.
-- User feedback 2026-12-30: Sandlot + Stadium ambience buzzed ("huge bee next to the ear") - fixed, not
-  yet re-heard. Old single music loops `MusicBackyard/Sandlot/Stadium` were replaced by `...1/2/3`.
-- All 49 sounds uploaded by the user (2026-12-30, Open Cloud); IDs in `assets/sounds/ids.txt` and
-  `Sounds.luau`. The user approved the music "for now". Next: listen in game, tune `Volume`s in `LIBRARY`,
-  list sounds to redo (edit the function of the same name in `sfx.py` / `music.py` / `songs.py`,
-  regenerate, re-upload with `upload.py --only Name`, then get the new ids.txt from the user).
-- Sync rule (preferred): the user commits in their copy and uploads a bundle
-  (`git bundle create my-changes.bundle <last shared commit>..main`); fetch it, check the diff, fast-forward.
-- Older sync rule: the user runs upload.py in their copy, commits there, and uploads `ids.txt`; it is copied here
-  with LF line endings (the user is on Windows; their git stores LF) + `--set-ids`, so both copies make
-  the same change and pulls merge cleanly. A CRLF copy once caused an add/add conflict on ids.txt.
+- The launch checklist at the top.
+- Listen in game: all sounds were only checked by numbers / spectrograms. Redo a sound = edit the function
+  of the same name in `sfx.py` / `music.py` / `songs.py`, regenerate (`generate.py Name`), the user
+  re-uploads with `upload.py --only Name` and sends a bundle. Tune levels via `Volume` in `LIBRARY`.
+- Sync rule: the user commits in their copy and uploads a bundle
+  (`git bundle create my-changes.bundle <last shared commit>..main`) to ~/Uploads; fetch it into
+  `refs/remotes/user/main`, check the diff, fast-forward. Check the bundle really has new commits (once it
+  didn't: uncommitted changes aren't in a bundle). ids.txt must keep LF line endings.
 
 ### Roadmap (agreed order: pets -> sound -> the rest)
 1. ~~Sound~~ - wired and generated (see above); only uploading, listening and volume tuning are left.
