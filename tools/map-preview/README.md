@@ -10,6 +10,9 @@ python3 render.py map.jsonl out                 # 4 views per world -> out/<worl
 python3 render.py map.jsonl out --world Stadium --size 1920x1080
 ```
 
+Barrier check: `(cd build && lune run barriers.luau)` walks every edge of each world's play area
+(`Worlds.GetPlayArea`) and reports gaps where nothing solid stands at knee, waist and above-jump height.
+
 Views: `batter` (behind the plate, like the game), `far` (halfway down the field, looking at the end),
 `overview` (high up at an angle), `side`.
 

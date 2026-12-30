@@ -606,6 +606,46 @@ function Props.woodFence(
 end
 
 -- Chain-link fence along Z at x: see-through mesh panel, posts and a top rail.
+-- Wooden privacy fence along X at `z`, from xFrom to xTo (relative to origin).
+function Props.woodFenceX(
+	parent: Instance,
+	origin: Vector3,
+	z: number,
+	xFrom: number,
+	xTo: number,
+	height: number,
+	color: Color3
+)
+	local x0, x1 = math.min(xFrom, xTo), math.max(xFrom, xTo)
+	part({
+		Name = "Fence",
+		Size = Vector3.new(x1 - x0, height, 0.5),
+		CFrame = CFrame.new(origin + Vector3.new((x0 + x1) / 2, height / 2, z)),
+		Material = Enum.Material.WoodPlanks,
+		Color = color,
+		Parent = parent,
+	})
+	part({
+		Size = Vector3.new(x1 - x0, 0.3, 0.8),
+		CFrame = CFrame.new(origin + Vector3.new((x0 + x1) / 2, height + 0.15, z)),
+		Material = Enum.Material.Wood,
+		Color = color:Lerp(Color3.new(0, 0, 0), 0.15),
+		Parent = parent,
+	})
+	local x = x0
+	while x <= x1 + 0.01 do
+		part({
+			Name = "FencePost",
+			Size = Vector3.new(0.8, height + 0.6, 0.8),
+			CFrame = CFrame.new(origin + Vector3.new(x, (height + 0.6) / 2, z)),
+			Material = Enum.Material.Wood,
+			Color = color:Lerp(Color3.new(0, 0, 0), 0.2),
+			Parent = parent,
+		})
+		x += 8
+	end
+end
+
 function Props.chainLink(
 	parent: Instance,
 	origin: Vector3,

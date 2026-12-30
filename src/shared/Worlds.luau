@@ -348,16 +348,20 @@ function Worlds.GetOrigin(worldId: number): Vector3
 end
 
 --[[
-	Play area: where players can walk - the field and the batting area, nothing around it.
-	Invisible walls stand on its edges (MapBuilder) and the server puts anyone who still ends up
-	outside (or falls) back on their plate (BoundaryService). Relative to the world's origin.
+	Play area: where players can walk - the field and the space around the plates, up to the real
+	barriers each world builds (fences, the house, the backstop, the padded walls and nets in front of
+	the stands; the outfield wall at the front). The server puts anyone who still ends up outside it
+	(or falls) back on their plate (BoundaryService). Relative to the world's origin.
 ]]
-Worlds.PlayAreaBack = -45 -- back edge of the batting area
-Worlds.PlayAreaWallHeight = 60 -- well above the highest jump
+local PLAY_AREAS = {
+	Backyard = { Half = 75, Back = -60 }, -- side fences; the family house (and fences beside it) behind
+	Sandlot = { Half = 75, Back = -44 }, -- chain-link side fences; the backstop behind the plates
+	Stadium = { Half = 99, Back = -49 }, -- walls + netting in front of the side stands and behind home
+}
 
 function Worlds.GetPlayArea(world: WorldDef): (number, number, number, number)
-	local half = Worlds.FieldWidth / 2
-	return -half, half, Worlds.PlayAreaBack, Worlds.GetMapLength(world)
+	local area = PLAY_AREAS[world.Theme.Style or ""] or { Half = Worlds.FieldWidth / 2, Back = -45 }
+	return -area.Half, area.Half, area.Back, Worlds.GetWallZ(world)
 end
 
 -- True if `position` is inside the world's play area (with some leeway), and not below the ground.

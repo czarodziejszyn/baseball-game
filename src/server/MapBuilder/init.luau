@@ -390,41 +390,6 @@ local function buildWorld(root: Instance, world: Worlds.WorldDef)
 	end
 end
 
--- Invisible walls around the play area (field + batting area): you can see the scenery but not
--- walk or climb into it, or off the edge of the map. They don't block the camera, rays or the ball.
-local function buildBoundary(model: Model, world: Worlds.WorldDef)
-	local origin = Worlds.GetOrigin(world.Id)
-	local x0, x1, z0, z1 = Worlds.GetPlayArea(world)
-	local h = Worlds.PlayAreaWallHeight
-	local folder = Instance.new("Folder")
-	folder.Name = "Boundary"
-	folder.Parent = model
-	local function wall(name: string, size: Vector3, center: Vector3)
-		part({
-			Name = name,
-			Size = size,
-			CFrame = CFrame.new(origin + center),
-			Transparency = 1,
-			CanCollide = true,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
-			Parent = folder,
-		})
-	end
-	for _, x in { x0 - 0.5, x1 + 0.5 } do
-		local z = z0 - 1
-		while z < z1 + 1 do
-			local zTo = math.min(z + MAX_PART_LENGTH, z1 + 1)
-			wall("SideWall", Vector3.new(1, h, zTo - z), Vector3.new(x, h / 2, (z + zTo) / 2))
-			z = zTo
-		end
-	end
-	local width = x1 - x0 + 2
-	wall("BackWall", Vector3.new(width, h, 1), Vector3.new((x0 + x1) / 2, h / 2, z0 - 0.5))
-	wall("EndWall", Vector3.new(width, h, 1), Vector3.new((x0 + x1) / 2, h / 2, z1 + 0.5))
-end
-
 function MapBuilder.Build()
 	local existing = workspace:FindFirstChild("Map")
 	if existing then
@@ -436,7 +401,6 @@ function MapBuilder.Build()
 
 	for _, world in Worlds.List do
 		buildWorld(root, world)
-		buildBoundary(root:FindFirstChild(world.Id .. "_" .. world.Name) :: Model, world)
 	end
 
 	-- Remove the default baseplate/spawn if the place has them; we spawn players ourselves.

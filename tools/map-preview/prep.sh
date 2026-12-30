@@ -26,4 +26,4 @@ done
 for f in Props Themes Dispensers Ground; do
   { printf '%s' "$HDR"; fix ../../src/server/MapBuilder/$f.luau; } > build/$f.luau
 done
-cp rt.luau dump.luau build/
+cp rt.luau dump.luau barriers.luau build/

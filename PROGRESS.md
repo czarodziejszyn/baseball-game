@@ -107,12 +107,19 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    pet turns on a pedestal, sparkles for Legendary+, name card like the Pets cards. Preview scenes
    reveal_drop / reveal_shake / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
    Possible next: save the sound toggles, 5 pet cards per row on phones, shine on Legendary+ cards.
+2c. **Feedback round 2026-12-30 (done, not yet seen in game)**: gloves are now a 1.08x copy of the
+   player's own hand mesh in leather (fits any hand shape; R6 keeps the box glove). Pets follow freely
+   (`PetFollower`): personal leash 4.5-9 studs (0.7x while walking), walk only when too far, stop and
+   look at the owner, wander now and then, keep space (3 between pets, 3.6 from owner), stay inside the
+   play area; batting slots unchanged. Tuned with an offline simulation.
 2b. **Arenas** (user request 2026-12-30), in this order:
-   a) DONE (not yet tested in game): play area = field + batting area (`Worlds.GetPlayArea` /
-      `IsInPlayArea`, x within the field width, z from -45 to the end of the map). Invisible 60-stud
-      walls on its edges (MapBuilder `buildBoundary`, CanQuery off so camera / rays ignore them), and
-      `server/BoundaryService.luau` puts anyone outside it (6 studs leeway) or below the ground back
-      on their plate twice a second. The scenery (houses, stands, trees) is look-only now.
+   a) DONE: no invisible walls (user: "something has to stand"). Real barriers, too tall to jump (>8):
+      Backyard 10-stud wood fences + the house and fences beside it at the back (deck is walkable);
+      Sandlot 11-stud chain link + 16-stud backstop; Stadium padded walls + netting in front of the side
+      stands and behind home, padded corners at the outfield wall. Play area per world in
+      `Worlds.GetPlayArea` (Stadium is wider: +-99 up to the stands). `tools/map-preview/barriers.luau`
+      audits every edge (all closed). `BoundaryService` still puts anyone outside / below ground back
+      on their plate. Nets: CanQuery off (camera).
    b) Visual overhaul. The "bright toy world" candy pass was REJECTED by the user ("don't make worlds look
       like candy ... realistic but also colourful, not pink houses with sugar rooftops") and removed.
       Direction now: **realistic but colourful** (like well-lit modern Roblox games). Done (2026-12-30,

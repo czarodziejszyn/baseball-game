@@ -362,9 +362,11 @@ function Themes.Backyard(ctx: Context)
 		Transparency = 0.3,
 	})
 
-	-- Wooden privacy fences on both sides
+	-- Wooden privacy fences on both sides (10 studs: too tall to jump, so nobody leaves the yard),
+	-- and fences from the house's corners to the side fences close the yard at the back
 	for _, side in { -1, 1 } do
-		Props.woodFence(ctx.model, ctx.origin, side * half, -90, ctx.mapLength, 6, rgb(170, 125, 85))
+		Props.woodFence(ctx.model, ctx.origin, side * half, -90, ctx.mapLength, 10, rgb(170, 125, 85))
+		Props.woodFenceX(ctx.model, ctx.origin, -59.5, side * 35, side * half, 10, rgb(170, 125, 85))
 	end
 
 	-- Trees and bushes outside the fences, neighbor houses further out
@@ -576,7 +578,7 @@ function Themes.Sandlot(ctx: Context)
 	-- Chain-link backstop behind the plate area, side fences along the field
 	Props.chainLinkX(ctx.model, ctx.origin, -44, -half, half, 16)
 	for _, side in { -1, 1 } do
-		Props.chainLink(ctx.model, ctx.origin, side * half, -44, ctx.mapLength, 8)
+		Props.chainLink(ctx.model, ctx.origin, side * half, -44, ctx.mapLength, 11) -- too tall to jump
 	end
 
 	-- Snack shack behind the backstop, with the world sign on its roof
@@ -1070,6 +1072,58 @@ function Themes.Stadium(ctx: Context)
 	end
 	backStands(ctx, seatColor)
 	jumbotron(ctx, at(ctx, STANDS_FRONT + TIERS * TIER_DEPTH + 6, 50, 280))
+
+	-- Barriers: safety netting on the padded walls in front of the side stands, a padded backstop wall
+	-- with a tall net behind home plate, and padded walls closing the corners at the outfield wall.
+	-- (Nets don't stop the camera: CanQuery off.)
+	local net = {
+		Name = "Netting",
+		Material = Enum.Material.DiamondPlate,
+		Color = rgb(40, 44, 52),
+		Transparency = 0.7,
+		CastShadow = false,
+		CanQuery = false,
+	}
+	for _, side in { -1, 1 } do
+		Props.strip(ctx.model, ctx.origin, side * (STANDS_FRONT - 0.5), 5 + 4, -49, ctx.wallZ, 0.2, 8, net)
+		Props.rail(ctx.model, ctx.origin, side * (STANDS_FRONT - 0.5), 13, -49, ctx.wallZ, 0.25, {
+			Material = Enum.Material.Metal,
+			Color = rgb(60, 64, 72),
+		})
+		-- outfield corners: from the home-run wall to the stands
+		Props.part({
+			Name = "CornerWall",
+			Size = Vector3.new(STANDS_FRONT - ctx.half, 12, 3),
+			CFrame = CFrame.new(at(ctx, side * (ctx.half + STANDS_FRONT) / 2, 6, ctx.wallZ)),
+			Material = Enum.Material.Fabric,
+			Color = theme.Wall,
+			Parent = ctx.model,
+		})
+	end
+	for _, side in { -1, 1 } do
+		-- the stands' padded front wall starts at z = -45: close the corner up to the backstop
+		Props.part({
+			Name = "CornerPad",
+			Size = Vector3.new(1, 5, 4.6),
+			CFrame = CFrame.new(at(ctx, side * (STANDS_FRONT - 0.5), 2.5, -47.3)),
+			Material = Enum.Material.Fabric,
+			Color = theme.Wall,
+			Parent = ctx.model,
+		})
+	end
+	Props.part({
+		Name = "BackstopWall",
+		Size = Vector3.new(STANDS_FRONT * 2, 5, 1),
+		CFrame = CFrame.new(at(ctx, 0, 2.5, -49.5)),
+		Material = Enum.Material.Fabric,
+		Color = theme.Wall,
+		Parent = ctx.model,
+	})
+	local backNet = table.clone(net)
+	backNet.Size = Vector3.new(STANDS_FRONT * 2, 16, 0.2)
+	backNet.CFrame = CFrame.new(at(ctx, 0, 5 + 8, -49.5))
+	backNet.Parent = ctx.model
+	Props.part(backNet)
 
 	-- Flags along the top of both grandstands
 	local back = STANDS_FRONT + TIERS * TIER_DEPTH

@@ -1,5 +1,6 @@
 --[[
-	BoundaryService: the safety net behind the invisible walls.
+	BoundaryService: the safety net behind the real barriers (fences, the house, backstops, padded walls
+	and nets - checked by tools/map-preview/barriers.luau).
 	Twice a second it checks every character: anyone below the ground or outside their world's play
 	area (Worlds.IsInPlayArea, with some leeway) is put back on their plate with a short message.
 	Catches whatever the walls miss (glitching through a corner, flinging, falling off).

@@ -4,8 +4,12 @@
 	Models come from Shared/PetModels (real animal shapes with rarity effects).
 
 	Behaviour:
-	  - Walking: pets follow in rows behind you and hop while you move (birds and winged pets fly and flap).
-	  - Batting: pets line up behind your back shoulder inside your own lane and watch the plate.
+	  - Walking: pets follow freely. Each has its own leash length (4-9 studs) and only starts walking
+	    when you get further than that, trailing you along its own path (no rigid formation that swings
+	    around when you turn). When you stop they stop, look at you, and now and then wander to a new
+	    spot near you. They keep a little space between each other and you, and stay inside the fences.
+	    They hop while walking (birds and winged pets fly and flap).
+	  - Batting: pets walk to spots behind your back shoulder inside your own lane and watch the plate.
 	  - Tails wag (faster while moving), wings flap, Legendary+ halos spin.
 	  - PetFollower.Cheer(player): pets jump for joy (called on PERFECT hits).
 ]]
@@ -20,7 +24,6 @@ local PetModels = require(Shared.PetModels)
 
 local PetFollower = {}
 
-local SPACING = 3.6 -- between pets in a row
 local ANIMATE_DISTANCE = 160 -- pets further from the camera only move (no tail/wing animation)
 local DRAW_DISTANCE = 220 -- pets further from the camera aren't drawn at all (detailed pets have many parts)
 
@@ -30,11 +33,14 @@ type PetState = {
 	root: BasePart,
 	joints: { Joint },
 	flying: boolean,
-	position: Vector3, -- smoothed ground position
+	position: Vector3, -- ground position
 	velocity: Vector3,
 	facing: Vector3,
 	phase: number,
 	shown: boolean,
+	leash: number, -- how far from its owner it's happy to stay
+	wander: Vector3?, -- a spot it's strolling to while the owner stands still
+	nextWander: number, -- when it may pick a new spot
 }
 
 local folder: Folder
@@ -86,6 +92,9 @@ local function makePet(def, index: number): PetState
 		facing = Vector3.new(0, 0, -1),
 		phase = index * 1.7,
 		shown = true,
+		leash = 4.5 + (index - 1) * 0.9 + math.random() * 1.5,
+		wander = nil,
+		nextWander = os.clock() + 2 + math.random() * 4,
 	}
 end
 
@@ -155,13 +164,25 @@ local function battingSlot(spot: CFrame, i: number): (Vector3, Vector3)
 	return position, (Vector3.new(plate.X, position.Y, plate.Z) - position).Unit -- watch the plate
 end
 
--- Rows of 3 behind the player while walking.
-local function followSlot(root: BasePart, i: number, count: number): Vector3
-	local row = (i - 1) // 3
-	local inRow = math.min(count - row * 3, 3)
-	local col = (i - 1) % 3
-	local x = (col - (inRow - 1) / 2) * SPACING
-	return (root.CFrame * CFrame.new(x, 0, 5 + row * SPACING)).Position
+-- Keeps a ground position inside the play area of the world it's in (so pets don't walk through fences).
+local function clampToPlayArea(position: Vector3): Vector3
+	local worldId = math.floor(position.X / Worlds.WorldSpacing + 0.5) + 1
+	local world = Worlds.ById[worldId]
+	if not world then
+		return position
+	end
+	local origin = Worlds.GetOrigin(world.Id)
+	local x0, x1, z0, z1 = Worlds.GetPlayArea(world)
+	local margin = 1.6
+	return Vector3.new(
+		math.clamp(position.X, origin.X + x0 + margin, origin.X + x1 - margin),
+		position.Y,
+		math.clamp(position.Z, origin.Z + z0 + margin, origin.Z + z1 - margin)
+	)
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
 end
 
 -- Height of the ground under a character (feet level).
@@ -196,10 +217,14 @@ local function animateJoints(pet: PetState, t: number, moving: number)
 	end
 end
 
+local SNAP_DISTANCE = 70 -- further than this (e.g. after travelling): appear next to the owner
+local SPACE = 3 -- pets keep this much room between each other
+local OWNER_SPACE = 3.6 -- ...and this much from their owner
+
 local function update(dt: number)
 	local t = os.clock()
-	local follow = 1 - math.exp(-dt * 7)
-	local turn = 1 - math.exp(-dt * 10)
+	local turn = 1 - math.exp(-dt * 9)
+	local accel = 1 - math.exp(-dt * 6)
 	local camera = workspace.CurrentCamera
 	local cameraPos = if camera then camera.CFrame.Position else Vector3.zero
 
@@ -208,34 +233,93 @@ local function update(dt: number)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if character and root then
 			local ground = groundY(character, root)
+			local owner = Vector3.new(root.Position.X, ground, root.Position.Z)
+			local ownerSpeed = flat(root.AssemblyLinearVelocity).Magnitude
 			local spot = battingSpotAt(root.Position)
 			local cheering = t < (cheerUntil[p] or 0)
 			for i, pet in list do
-				-- Target spot on the ground, and which way to look when standing still
-				local target, idleFacing
+				local position = Vector3.new(pet.position.X, ground, pet.position.Z)
+				if (position - owner).Magnitude > SNAP_DISTANCE then
+					-- teleported (changed worlds, respawned): appear just behind the owner
+					position = owner
+						- flat(root.CFrame.LookVector) * pet.leash
+						+ Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 2
+					pet.velocity = Vector3.zero
+					pet.wander = nil
+				end
+
+				-- Where does it want to go?
+				local target: Vector3
+				local lookAt: Vector3? = nil
 				if spot then
-					target, idleFacing = battingSlot(spot, i)
+					local slot, idleFacing = battingSlot(spot, i)
+					target = Vector3.new(slot.X, ground, slot.Z)
+					lookAt = target + idleFacing
+					pet.wander = nil
 				else
-					target, idleFacing = followSlot(root, i, #list), root.CFrame.LookVector
+					local away = flat(position - owner)
+					local distance = away.Magnitude
+					local leash = if ownerSpeed > 1 then pet.leash * 0.7 else pet.leash -- closer while walking
+					if distance > leash + 1.2 then
+						-- too far: walk back to leash length, along its own line to the owner
+						target = owner + away.Unit * leash
+						pet.wander = nil
+					elseif pet.wander then
+						target = pet.wander
+						if flat(pet.wander - position).Magnitude < 0.8 then
+							pet.wander = nil
+						end
+					else
+						target = position -- happy where it is
+						if ownerSpeed < 1 and t > pet.nextWander then
+							-- owner is standing around: stroll to a new spot nearby
+							local angle = math.random() * math.pi * 2
+							local r = 4.5 + math.random() * math.max(0.5, pet.leash - 4.5)
+							pet.wander =
+								clampToPlayArea(owner + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r))
+							pet.nextWander = t + 3 + math.random() * 5
+						end
+					end
+					if flat(target - position).Magnitude < 0.5 then
+						lookAt = owner -- standing: look at the owner
+					end
 				end
-				target = Vector3.new(target.X, ground, target.Z)
 
-				local previous = pet.position
-				local position
-				if (previous - target).Magnitude > 80 then
-					position = target -- teleported (e.g. changed worlds): snap instead of flying across the map
-				else
-					position = previous:Lerp(target, follow)
+				-- Keep some room between pets and from the owner
+				local push = Vector3.zero
+				for j, other in list do
+					if j ~= i then
+						local d = flat(position - other.position)
+						if d.Magnitude < SPACE and d.Magnitude > 0.01 then
+							push += d.Unit * (SPACE - d.Magnitude)
+						end
+					end
 				end
-				local velocity = if dt > 0 then (position - previous) / dt else Vector3.zero
-				pet.velocity = pet.velocity:Lerp(velocity, 0.2)
+				local fromOwner = flat(position - owner)
+				if not spot and fromOwner.Magnitude < OWNER_SPACE and fromOwner.Magnitude > 0.01 then
+					push += fromOwner.Unit * (OWNER_SPACE - fromOwner.Magnitude)
+				end
+
+				-- Steer: speed grows with distance, capped a bit above the owner's speed
+				local toTarget = flat(target - position) + push * 3
+				local maxSpeed = math.max(12, ownerSpeed * 1.25 + 4)
+				local desired = if toTarget.Magnitude > 0.05
+					then toTarget.Unit * math.min(toTarget.Magnitude * 3, maxSpeed)
+					else Vector3.zero
+				pet.velocity = pet.velocity:Lerp(desired, accel)
+				position = clampToPlayArea(position + pet.velocity * dt)
 				pet.position = position
-				local flat = Vector3.new(pet.velocity.X, 0, pet.velocity.Z)
-				local moving = math.clamp(flat.Magnitude / 10, 0, 1)
+				local speed = pet.velocity.Magnitude
+				local moving = math.clamp(speed / 10, 0, 1)
 
-				-- Face where we're going, or the idle direction
-				local wanted = if flat.Magnitude > 1.5 then flat.Unit else Vector3.new(idleFacing.X, 0, idleFacing.Z)
-				if wanted.Magnitude > 0.01 then
+				-- Face where it's walking; when standing, look at the owner (or the plate while batting)
+				local wanted
+				if speed > 1.5 then
+					wanted = pet.velocity.Unit
+				elseif lookAt then
+					wanted = flat(lookAt - position)
+				end
+				if wanted and wanted.Magnitude > 0.01 then
 					pet.facing = pet.facing:Lerp(wanted.Unit, turn)
 				end
 

@@ -138,41 +138,64 @@ function WorldService.UpdateGloves(player: Player)
 	local folder = Instance.new("Model")
 	folder.Name = "BattingGloves"
 	folder:SetAttribute("Look", lookName)
-	for _, handName in { "RightHand", "LeftHand", "Right Arm", "Left Arm" } do
+	-- Classic Weld with an explicit offset (a WeldConstraint made outside the world can lose its offset)
+	local function weldTo(hand: BasePart, p: BasePart)
+		local weld = Instance.new("Weld")
+		weld.Part0 = hand
+		weld.Part1 = p
+		weld.C0 = hand.CFrame:ToObjectSpace(p.CFrame)
+		weld.Parent = p
+		p.Parent = folder
+	end
+	local function ghost(p: BasePart)
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = false
+	end
+	for _, handName in { "RightHand", "LeftHand" } do
+		-- R15: the glove is a copy of the hand itself, a little bigger, in leather - so it fits any hand
+		-- shape (blocky hands, mesh hands with fingers...).
 		local hand = character:FindFirstChild(handName) :: BasePart?
 		if hand then
-			local isR6 = handName:find(" ") ~= nil
-			local offset = if isR6 then CFrame.new(0, -0.75, 0) else CFrame.new()
-			local size = if isR6 then Vector3.new(1.08, 0.55, 1.08) else hand.Size + Vector3.new(0.12, 0.1, 0.12)
-			local glove = Instance.new("Part")
+			local glove = hand:Clone()
+			glove:ClearAllChildren() -- no joints, attachments, wraps or skin textures
 			glove.Name = "Glove"
-			glove.Size = size
+			glove.Size = hand.Size * 1.08
+			glove.CFrame = hand.CFrame
 			glove.Color = look.Color
 			glove.Material = Enum.Material.Leather
-			glove.CanCollide = false
-			glove.CanQuery = false
-			glove.CanTouch = false
-			glove.Massless = true
-			glove.CFrame = hand.CFrame * offset
+			glove.Transparency = 0
+			if glove:IsA("MeshPart") then
+				pcall(function()
+					glove.TextureID = "" -- show the glove colour, not the hand's texture
+				end)
+			end
+			ghost(glove)
+			weldTo(hand, glove)
+		end
+	end
+	for _, armName in { "Right Arm", "Left Arm" } do
+		-- R6: a glove box on the end of the arm
+		local arm = character:FindFirstChild(armName) :: BasePart?
+		if arm then
+			local glove = Instance.new("Part")
+			glove.Name = "Glove"
+			glove.Size = Vector3.new(1.08, 0.55, 1.08)
+			glove.Color = look.Color
+			glove.Material = Enum.Material.Leather
+			glove.CFrame = arm.CFrame * CFrame.new(0, -0.75, 0)
+			ghost(glove)
+			weldTo(arm, glove)
 			local strap = Instance.new("Part")
 			strap.Name = "Strap"
-			strap.Size = Vector3.new(size.X + 0.04, size.Y * 0.3, size.Z + 0.04)
+			strap.Size = Vector3.new(1.12, 0.17, 1.12)
 			strap.Color = look.Accent
 			strap.Material = Enum.Material.SmoothPlastic
-			strap.CanCollide = false
-			strap.CanQuery = false
-			strap.CanTouch = false
-			strap.Massless = true
-			strap.CFrame = glove.CFrame * CFrame.new(0, size.Y * 0.35, 0)
-			for _, p in { glove, strap } do
-				-- Classic Weld with an explicit offset (a WeldConstraint made outside the world can lose its offset)
-				local weld = Instance.new("Weld")
-				weld.Part0 = hand
-				weld.Part1 = p
-				weld.C0 = hand.CFrame:ToObjectSpace(p.CFrame)
-				weld.Parent = p
-				p.Parent = folder
-			end
+			strap.CFrame = glove.CFrame * CFrame.new(0, 0.19, 0)
+			ghost(strap)
+			weldTo(arm, strap)
 		end
 	end
 	folder.Parent = character
