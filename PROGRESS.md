@@ -26,7 +26,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
-| (next) | **World 4 Beach** (see Roadmap 5); map preview: per-pixel fog, water visible, `machine` close-up view |
+| `961b962` | **World 4 Beach** (see Roadmap 5); map preview: per-pixel fog, water visible, `machine` close-up view |
 | `6da8ba8` | **Publish readiness**: session-locked saves, Robux cash / luck packs (`ProductService`), test mode off |
 | `1e74469` | **Retention**: pet index + bonus, daily rewards (7-day streak), 3 daily quests, rebirth, global leaderboards |
 | `e1aa33a` | **Arena polish**: per-world time of day (`WorldLook`), stadium floodlights, raised signs, outfield detail |
