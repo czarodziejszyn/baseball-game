@@ -126,9 +126,9 @@ local LIBRARY: { [string]: SoundDef } = {
 	MusicStadium1   = { Id = "rbxassetid://103950373270206", Volume = 0.3,  Group = "Music" }, -- "Seventh Inning": ballpark organ
 	MusicStadium2   = { Id = "rbxassetid://82266108490775", Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
 	MusicStadium3   = { Id = "rbxassetid://113910545421856", Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
-	MusicBeach1     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Island Breeze": steel pan + reggae, sunny
-	MusicBeach2     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Surf Rider": surf guitar, driving
-	MusicBeach3     = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Sunset Tiki": tropical house
+	MusicBeach1     = { Id = "rbxassetid://95139604516230", Volume = 0.3,  Group = "Music" }, -- "Island Breeze": steel pan + reggae, sunny
+	MusicBeach2     = { Id = "rbxassetid://130139858857471", Volume = 0.3,  Group = "Music" }, -- "Surf Rider": surf guitar, driving
+	MusicBeach3     = { Id = "rbxassetid://139363421626781", Volume = 0.3,  Group = "Music" }, -- "Sunset Tiki": tropical house
 	AmbientBackyard = { Id = "rbxassetid://106761755317661", Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
 	AmbientSandlot  = { Id = "rbxassetid://71787153147526", Volume = 0.3,  Group = "Ambient", Looped = true }, -- breeze, trees, birds, distant bat knocks
 	AmbientStadium  = { Id = "rbxassetid://72532877346239", Volume = 0.25, Group = "Ambient", Looped = true }, -- breeze, far crowd air, a clap chant (no voices)
