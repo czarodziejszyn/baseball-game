@@ -1,5 +1,6 @@
 # Roblox asset IDs of the files in this folder (name = id). Applied by tools/sound-gen/upload.py
 AmbientBackyard = 106761755317661
+AmbientBeach = 91580909023348
 AmbientSandlot = 71787153147526
 AmbientStadium = 72532877346239
 BallFlame = 70437557463984
