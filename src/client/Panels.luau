@@ -717,7 +717,7 @@ local function fitScale(): number
 		holder.Position = UDim2.fromScale(0.5, 0.5)
 		return math.min(s * 1.35, (guiH - 12) / WINDOW_H, (view.X - 40) / WINDOW_W)
 	end
-	local top = 6 + 96 * s -- below the cash pill and the income / world chips
+	local top = math.max(8, 5 + 96 * s - TOP_BAR) -- below the cash pill and chips (they sit in the top bar row)
 	local below = math.min(s, (guiH - top - 8) / WINDOW_H, (view.X - 220) / WINDOW_W)
 	if below >= s * 0.9 then
 		holder.AnchorPoint = Vector2.new(0.5, 0)

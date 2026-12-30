@@ -86,8 +86,8 @@ function RecordBanner.Show(distance: number, previousBest: number, wallSmashedFo
 	local root = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		-- below the cash display and the hit-result popup that shows at the same moment
-		-- (top bar 58 + HUD top 136 + result 130, in design units x screen scale; half the banner)
-		Position = UDim2.new(0.5, 0, 0, 58 + (136 + 130 + 60) * UI.GetScale()),
+		-- (HUD top display 136 + result 130, in design units x screen scale; half the banner)
+		Position = UDim2.new(0.5, 0, 0, 5 + (136 + 130 + 60) * UI.GetScale()),
 		Size = UDim2.fromOffset(560, 120),
 		BackgroundTransparency = 1,
 		Parent = getGui(),

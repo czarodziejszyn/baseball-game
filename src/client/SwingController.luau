@@ -167,7 +167,7 @@ local function buildGui()
 	container = UI.new("Frame", {
 		Name = "SwingUI",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.new(0, BALL_SIZE + 90, 0, BALL_SIZE + 50),
+		Size = UDim2.new(0, BALL_SIZE + 90, 0, BALL_SIZE + 64),
 		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 2,
@@ -191,74 +191,196 @@ local function buildGui()
 		Parent = container,
 	}, { UI.textStroke(2) })
 
-	-- Power bar (left)
+	-- Power bar (left): a glass tube that fills green -> yellow -> orange, gold PERFECT zone on top,
+	-- an arrow on the side at the current level. powerFill is a clipping frame whose height is the power;
+	-- the colours inside it stay put, so each height always has the same colour.
+	local C = UI.Colors
+	local BAR_H = BALL_SIZE
 	local bar = UI.new("Frame", {
 		Name = "PowerBar",
-		Position = UDim2.new(0, 0, 0, 44),
-		Size = UDim2.new(0, 40, 0, BALL_SIZE),
-		BackgroundColor3 = UI.Theme.Background,
+		Position = UDim2.new(0, 0, 0, 58),
+		Size = UDim2.new(0, 44, 0, BAR_H),
+		BackgroundColor3 = Color3.fromRGB(34, 29, 54),
 		ZIndex = 3,
 		Parent = container,
-	}, { UI.corner(8), UI.border(Color3.new(0, 0, 0), 3) })
+	}, { UI.corner(14), UI.border(C.Ink, 4) })
+	local well = UI.new("Frame", {
+		Name = "Well",
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.new(1, -12, 1, -12),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 3,
+		Parent = bar,
+	})
+	local perfectShare = 1 - Config.Swing.PerfectPowerThreshold
 	UI.new("Frame", { -- perfect zone at the top
 		Name = "PerfectZone",
-		Size = UDim2.fromScale(1, 1 - Config.Swing.PerfectPowerThreshold),
-		BackgroundColor3 = UI.Theme.Accent,
-		BackgroundTransparency = 0.35,
-		ZIndex = 5,
-		Parent = bar,
+		Size = UDim2.fromScale(1, perfectShare),
+		BackgroundColor3 = C.Gold,
+		BackgroundTransparency = 0.55,
+		ZIndex = 4,
+		Parent = well,
 	}, { UI.corner(8) })
 	powerFill = UI.new("Frame", {
 		Name = "Fill",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromScale(1, 0),
-		BackgroundColor3 = UI.Theme.Red,
-		ZIndex = 4,
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 5,
+		Parent = well,
+	})
+	UI.new("Frame", {
+		Name = "Colours",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, BAR_H - 12),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex = 5,
+		Parent = powerFill,
+	}, {
+		UI.corner(8),
+		UI.new("UIGradient", {
+			Rotation = 90, -- 0 = top, 1 = bottom
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 40)),
+				ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 210, 50)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 215, 90)),
+			}),
+		}),
+	})
+	for _, at in { 0.25, 0.5, 0.75 } do -- tick marks
+		UI.new("Frame", {
+			Name = "Tick",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 1 - at, 0),
+			Size = UDim2.new(0.45, 0, 0, 3),
+			BackgroundColor3 = C.Ink,
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+			Parent = well,
+		})
+	end
+	UI.new("Frame", { -- glass shine
+		Name = "Shine",
+		Position = UDim2.new(0, 3, 0, 8),
+		Size = UDim2.new(0, 6, 1, -16),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.6,
+		ZIndex = 7,
+		Parent = well,
+	}, { UI.round() })
+	UI.label({ -- star badge on top of the tube
+		Name = "Star",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(34, 34),
+		Text = "⭐",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = C.Gold,
+		ZIndex = 8,
 		Parent = bar,
-	}, { UI.corner(8) })
+	}, { UI.round(), UI.border(C.Ink, 3), UI.padding(5) })
+	local pointer = UI.new("Frame", { -- diamond marker at the current level, on the left edge
+		Name = "Pointer",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, -4, 1, -6),
+		Size = UDim2.fromOffset(16, 16),
+		Rotation = 45,
+		BackgroundColor3 = C.White,
+		ZIndex = 8,
+		Parent = bar,
+	}, { UI.corner(3), UI.border(C.Ink, 3) })
+	powerFill:GetPropertyChangedSignal("Size"):Connect(function()
+		local p = powerFill.Size.Y.Scale
+		pointer.Position = UDim2.new(0, -4, 0, 6 + (1 - p) * (BAR_H - 12))
+	end)
 
-	-- Ball (right) with target rings
+	-- Ball (right): a baseball with red stitching, the GREAT ring and the gold PERFECT centre
 	ballFrame = UI.new("Frame", {
 		Name = "Ball",
-		Position = UDim2.new(0, 70, 0, 44),
+		Position = UDim2.new(0, 70, 0, 58),
 		Size = UDim2.fromOffset(BALL_SIZE, BALL_SIZE),
-		BackgroundColor3 = Color3.fromRGB(250, 248, 240),
+		BackgroundColor3 = Color3.fromRGB(252, 250, 244),
 		ZIndex = 3,
 		Parent = container,
-	}, { UI.round(), UI.border(Color3.fromRGB(200, 40, 40), 3) })
-	local function ring(radius: number, color: Color3, transparency: number)
-		UI.new("Frame", {
+	}, {
+		UI.round(),
+		UI.border(C.Ink, 4),
+		UI.new("UIGradient", { -- light from the top left
+			Rotation = 45,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 210, 204)),
+		}),
+	})
+	-- Stitches: two seams curving in from the sides, drawn as short red dashes across the seam.
+	local R = BALL_SIZE / 2
+	for _, side in { -1, 1 } do
+		-- seam = arc of a circle centred outside the ball, in the white band outside the GREAT ring
+		-- (closest to the middle at 0.77 R)
+		local cx = side * 1.77 * R
+		local radius = R
+		for i = -3, 3 do
+			local angle = math.rad(i * 8.5)
+			local dirX = -side * math.cos(angle)
+			local dirY = math.sin(angle)
+			local px, py = cx + radius * dirX, radius * dirY
+			UI.new("Frame", {
+				Name = "Stitch",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, px, 0.5, py),
+				Size = UDim2.fromOffset(15, 4),
+				Rotation = math.deg(math.atan2(dirY, dirX)) + side * 25,
+				BackgroundColor3 = Color3.fromRGB(214, 48, 48),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+				Parent = ballFrame,
+			}, { UI.round() })
+		end
+	end
+	local function ring(radius: number, color: Color3, transparency: number, strokeColor: Color3)
+		return UI.new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(radius * 2, radius * 2),
 			BackgroundColor3 = color,
 			BackgroundTransparency = transparency,
-			ZIndex = 4,
+			ZIndex = 5,
 			Parent = ballFrame,
-		}, { UI.round() })
+		}, { UI.round(), UI.border(strokeColor, 2.5) })
 	end
-	ring(Config.Swing.GreatContactRadius, UI.Theme.Green, 0.75)
-	ring(Config.Swing.PerfectContactRadius, UI.Theme.Accent, 0.2)
+	ring(Config.Swing.GreatContactRadius, C.Green, 0.72, C.GreenDark)
+	ring(Config.Swing.PerfectContactRadius, C.Gold, 0, C.Ink)
 
-	hLine = UI.new("Frame", {
-		Name = "VerticalAim",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.new(1, 20, 0, 4),
-		BackgroundColor3 = Color3.fromRGB(30, 30, 30),
-		ZIndex = 6,
-		Visible = false,
-		Parent = ballFrame,
-	})
-	vLine = UI.new("Frame", {
-		Name = "HorizontalAim",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.new(0, 4, 1, 20),
-		BackgroundColor3 = Color3.fromRGB(30, 30, 30),
-		ZIndex = 6,
-		Visible = false,
-		Parent = ballFrame,
-	})
+	-- Aim lines: thick bars with round knobs at both ends, reaching past the ball's edge.
+	-- Bright while moving, dark once clicked (setLineLocked).
+	local function aimLine(name: string, horizontal: boolean): Frame
+		local line = UI.new("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = if horizontal then UDim2.new(1, 28, 0, 9) else UDim2.new(0, 9, 1, 28),
+			BackgroundColor3 = C.Orange,
+			ZIndex = 7,
+			Visible = false,
+			Parent = ballFrame,
+		}, { UI.round(), UI.border(C.Ink, 2.5) })
+		for _, at in { 0, 1 } do
+			UI.new("Frame", {
+				Name = "Knob",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = if horizontal then UDim2.fromScale(at, 0.5) else UDim2.fromScale(0.5, at),
+				Size = UDim2.fromOffset(20, 20),
+				BackgroundColor3 = C.Orange,
+				ZIndex = 8,
+				Parent = line,
+			}, { UI.round(), UI.border(C.Ink, 2.5) })
+		end
+		return line
+	end
+	hLine = aimLine("VerticalAim", true)
+	vLine = aimLine("HorizontalAim", false)
 
 	-- Result popup (top center)
 	resultFrame = UI.new("Frame", {
@@ -302,7 +424,7 @@ local function buildGui()
 		cancelHolder.Position = UDim2.new(0.5, 0, 1, -106 * scale)
 		autoLabel.Position = UDim2.new(0.5, 0, 1, -106 * scale)
 		container.Position = UDim2.new(0.5, 0, 1, -160 * scale)
-		resultFrame.Position = UDim2.new(0.5, 0, 0, 58 + 128 * scale) -- this gui ignores the top bar inset
+		resultFrame.Position = UDim2.new(0.5, 0, 0, 5 + 128 * scale) -- below the HUD top display (in the top bar row)
 	end)
 end
 
@@ -402,6 +524,17 @@ local function onLanding(result, manual: boolean)
 	end)
 end
 
+-- Moving aim lines are bright; once clicked they turn dark ("locked in").
+local function setLineLocked(line: Frame, locked: boolean)
+	local color = if locked then UI.Colors.Ink else UI.Colors.Orange
+	line.BackgroundColor3 = color
+	for _, knob in line:GetChildren() do
+		if knob:IsA("Frame") then
+			knob.BackgroundColor3 = color
+		end
+	end
+end
+
 local function setLine(line: Frame, horizontalLine: boolean, value: number)
 	-- value: -1..1. For the horizontal line, +1 = top. For the vertical line, +1 = right.
 	if horizontalLine then
@@ -496,7 +629,10 @@ local function onClick()
 	if stage == 2 then
 		hLine.Visible = true
 	elseif stage == 3 then
+		setLineLocked(hLine, true)
 		vLine.Visible = true
+	else
+		setLineLocked(vLine, true)
 	end
 	if stage > 3 then
 		finishSwing()
@@ -568,6 +704,8 @@ function SwingController.StartSwing()
 	powerFill.Size = UDim2.fromScale(1, 0)
 	hLine.Visible = false
 	vLine.Visible = false
+	setLineLocked(hLine, false)
+	setLineLocked(vLine, false)
 	setLine(hLine, true, 0)
 	setLine(vLine, false, 0)
 	stageLabel.Text = STAGE_TEXT[1]

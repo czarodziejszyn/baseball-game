@@ -35,6 +35,11 @@ Hud.Menu = {
 
 local TILE = 80
 
+-- The top display (cash pill + chips) starts this far from the very top of the screen and is
+-- TOP_H design units tall (x screen scale). Panels, the hit result and the record banner go below it.
+Hud.TOP_Y = 5
+Hud.TOP_H = 96 -- cash pill + chips (the test-mode badge under them may be covered)
+
 local function menuTile(parent: Instance, entry, order: number)
 	local tile = UI.button({
 		Name = entry.Name,
@@ -77,15 +82,24 @@ function Hud.Start()
 	local touch = UI.IsTouch()
 
 	------------------------------------------------------------------
-	-- Top: cash pill, income + world chips
+	-- Top: cash pill, income + world chips - up in the Roblox top bar row (its middle is empty),
+	-- so this layer ignores the top bar inset
 	------------------------------------------------------------------
+	local topGui = UI.new("ScreenGui", {
+		Name = "HUDTop",
+		ResetOnSpawn = false,
+		DisplayOrder = 9, -- under the panels (HUD, 10), which may cover the test-mode badge
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
 	local top = UI.new("Frame", {
 		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 6),
+		Position = UDim2.new(0.5, 0, 0, Hud.TOP_Y),
 		Size = UDim2.fromOffset(330, 124),
 		BackgroundTransparency = 1,
-		Parent = gui,
+		Parent = topGui,
 	})
 	UI.scaled(top)
 	local cashPill = UI.new("Frame", {

@@ -2,7 +2,7 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, toasts
+	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts
 ]]
 
 local process = require("@lune/process")
@@ -177,9 +177,30 @@ elseif scene == "toasts" then
 	Notifications.Show("Wait for the ball to land!", "Info")
 	local RecordBanner = rt.require(rt.client.RecordBanner)
 	RecordBanner.Show(12_480, 11_200, nil)
-elseif scene == "swing" then
+elseif scene == "swing" or scene == "swing_aim" then
 	local SwingController = rt.require(rt.client.SwingController)
 	SwingController.StartSwing()
+	if scene == "swing_aim" then
+		-- pose a swing at click 3: power locked at 72%, vertical aim locked, horizontal aim moving
+		local C = rt.require(rt.client.UI).Colors
+		for _, d in rt.playerGui:GetDescendants() do
+			if d.Name == "Fill" then
+				d.Size = roblox.UDim2.fromScale(1, 0.72)
+			elseif d.Name == "VerticalAim" then
+				d.Visible = true
+				d.Position = roblox.UDim2.fromScale(0.5, 0.42)
+				d.BackgroundColor3 = C.Ink
+				for _, k in d:GetChildren() do
+					if k.Name == "Knob" then
+						k.BackgroundColor3 = C.Ink
+					end
+				end
+			elseif d.Name == "HorizontalAim" then
+				d.Visible = true
+				d.Position = roblox.UDim2.fromScale(0.63, 0.5)
+			end
+		end
+	end
 end
 
 print(serde.encode("json", { scene = scene, width = width, height = height, touch = touch, tree = rt.dump() }))

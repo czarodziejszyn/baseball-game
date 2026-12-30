@@ -92,8 +92,13 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    shrink-close), swing UI + notifications + record banner + pet reveal scaled. Phones: 2-column menu
    under the top bar, compact 620x400 panel scaled up for finger-sized buttons, nothing on the
    thumbstick / jump button. Checked with `tools/ui-preview` (renders the real UI code to PNG).
+   User feedback round 1 (2026-12-30): "looks much better". Then: cash / income / world moved up into
+   the Roblox top bar row (own ScreenGui `HUDTop`, IgnoreGuiInset, `Hud.TOP_Y`), and the batting display
+   redone: glass power tube (green->yellow->orange fill, ticks, star cap, diamond level marker), the aim
+   ball is a shaded baseball with red stitching (seams in the white band outside the GREAT ring), aim
+   lines are thick bars with knobs, orange while moving and dark once clicked (`setLineLocked`).
    Possible next: save the sound toggles, 5 pet cards per row on phones, animated shine on
-   Legendary+ cards, restyle the swing bar / pet reveal / result popup in the cartoon look.
+   Legendary+ cards, restyle the pet reveal / hit result popup in the cartoon look.
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
    rebirth (permanent multiplier), global leaderboards on boards in each world.
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,

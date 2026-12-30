@@ -6,7 +6,8 @@ Supported: ScreenGui (DisplayOrder, IgnoreGuiInset), Frame, TextLabel, TextButto
 ViewportFrame (drawn as a labelled placeholder), ImageLabel (placeholder); UICorner, UIStroke, UIGradient,
 UIPadding, UIListLayout, UIGridLayout, UIScale, UISizeConstraint, UIAspectRatioConstraint,
 UITextSizeConstraint. Text: TextScaled (+wrap), TextSize, alignment, RichText <font color>, strokes,
-emoji. Not supported: rotation, images, AutomaticSize (except ScrollingFrame canvas).
+emoji, Rotation (of the object itself, like Roblox). Not supported: images, AutomaticSize (except
+ScrollingFrame canvas).
 Also marks the Roblox top bar, and on touch screens the thumbstick and jump button areas.
 """
 
@@ -494,6 +495,13 @@ def draw_self(cv, n, X, Y, W, H, s, clip):
         d.rounded_rectangle([pad - half - 0.5, pad - half - 0.5, pad + W + half - 0.5, pad + H + half - 0.5],
                             radius=int(r + half), outline=scol + (int(255 * (1 - stt)),), width=max(1, int(round(st))))
         layer.alpha_composite(ring)
+    rot = n.get("Rotation", 0) or 0
+    if rot:
+        # Roblox rotates clockwise around the centre; children are not rotated with it
+        big = layer.rotate(-rot, resample=Image.BICUBIC, expand=True)
+        cx, cy = X - pad + layer.size[0] / 2, Y - pad + layer.size[1] / 2
+        cv.paste(big, cx - big.size[0] / 2, cy - big.size[1] / 2, clip)
+        return
     cv.paste(layer, X - pad, Y - pad, clip)
 
 

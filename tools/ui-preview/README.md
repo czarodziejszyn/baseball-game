@@ -23,7 +23,7 @@ Needs Python 3 with Pillow, numpy and fontTools, and the Fredoka / Noto fonts in
 Scenes: `hud`, `shop`, `shop_balls`, `pets`, `worlds`, `zones`, `store`, `swing` (a swing in progress),
 `toasts` (notifications + record banner).
 
-What it can't show: 3D viewports (pets / bats are a labelled circle), images, rotation, animations
+What it can't show: 3D viewports (pets / bats are a labelled circle), images, animations
 (tweens jump to their end, `task.delay` never fires), and colour emoji (drawn in one colour). The grey
 shapes are the Roblox top bar and, on phones, the thumbstick and jump button - UI must not sit on them.
 It matches Roblox closely (checked against real screenshots) but not pixel-for-pixel: confirm in Studio.
