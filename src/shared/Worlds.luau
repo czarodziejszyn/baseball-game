@@ -53,10 +53,11 @@ Worlds.List = {
 		UnlockCash = 0,
 		Theme = {
 			Style = "Backyard",
-			Grass = Color3.fromRGB(96, 170, 72),
-			Grass2 = Color3.fromRGB(84, 155, 62),
-			Dirt = Color3.fromRGB(170, 120, 75),
-			Wall = Color3.fromRGB(150, 105, 65),
+			-- toy-world candy colours (see MapBuilder/Toy.luau)
+			Grass = Color3.fromRGB(122, 222, 112),
+			Grass2 = Color3.fromRGB(100, 204, 98),
+			Dirt = Color3.fromRGB(255, 176, 128),
+			Wall = Color3.fromRGB(255, 132, 184),
 		},
 		Zones = {
 			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
@@ -100,10 +101,10 @@ Worlds.List = {
 		Theme = {
 			Style = "Sandlot",
 			Accent = Color3.fromRGB(245, 185, 30), -- yellow pitching machine
-			Grass = Color3.fromRGB(214, 190, 130),
-			Grass2 = Color3.fromRGB(200, 175, 115),
-			Dirt = Color3.fromRGB(180, 130, 80),
-			Wall = Color3.fromRGB(120, 90, 60),
+			Grass = Color3.fromRGB(255, 216, 146),
+			Grass2 = Color3.fromRGB(250, 202, 128),
+			Dirt = Color3.fromRGB(255, 194, 156),
+			Wall = Color3.fromRGB(108, 196, 255),
 		},
 		Zones = {
 			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },
@@ -163,10 +164,10 @@ Worlds.List = {
 		Theme = {
 			Style = "Stadium",
 			Accent = Color3.fromRGB(60, 150, 255), -- LED ring on the pro machine
-			Grass = Color3.fromRGB(40, 150, 60),
-			Grass2 = Color3.fromRGB(30, 135, 50),
-			Dirt = Color3.fromRGB(160, 100, 60),
-			Wall = Color3.fromRGB(30, 60, 120),
+			Grass = Color3.fromRGB(88, 214, 140),
+			Grass2 = Color3.fromRGB(68, 194, 122),
+			Dirt = Color3.fromRGB(252, 188, 156),
+			Wall = Color3.fromRGB(160, 112, 255),
 		},
 		Zones = {
 			{ Min = 0, Odds = { Common = 85, Uncommon = 15 } },

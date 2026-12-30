@@ -147,79 +147,82 @@ end
 -- Nature
 ----------------------------------------------------------------------
 
-local LEAF_COLORS = {
-	Color3.fromRGB(58, 120, 48),
-	Color3.fromRGB(70, 135, 55),
-	Color3.fromRGB(50, 105, 45),
-	Color3.fromRGB(85, 145, 60),
+-- Leafy tree: trunk + a cluster of leaf balls. `dry` = autumn/dusty colors.
+-- Toy-world trees: a straight trunk with candy stripes and one big glossy ball of a crown
+-- ("lollipop" trees). `dry` (Sandlot) gives warmer orange / yellow crowns.
+local LOLLIPOP = {
+	Color3.fromRGB(120, 226, 120), -- apple green
+	Color3.fromRGB(255, 140, 196), -- bubblegum
+	Color3.fromRGB(124, 230, 190), -- mint
+	Color3.fromRGB(190, 150, 255), -- lilac
+	Color3.fromRGB(255, 200, 90), -- lemon
+}
+local LOLLIPOP_DRY = {
+	Color3.fromRGB(255, 176, 80),
+	Color3.fromRGB(255, 214, 90),
+	Color3.fromRGB(255, 140, 110),
 }
 
--- Leafy tree: trunk + a cluster of leaf balls. `dry` = autumn/dusty colors.
 function Props.tree(parent: Instance, base: Vector3, scale: number, rng: Random, dry: boolean?)
 	local model = Instance.new("Model")
 	model.Name = "Tree"
-	local height = rng:NextNumber(9, 13) * scale
-	local trunkColor = Color3.fromRGB(95, 70, 50)
-	Props.post(model, base, height, rng:NextNumber(1.1, 1.5) * scale, {
-		Material = Enum.Material.Wood,
-		Color = trunkColor,
+	local height = rng:NextNumber(9, 12) * scale
+	local trunk = rng:NextNumber(1.1, 1.4) * scale
+	Props.post(model, base, height, trunk, { Color = Color3.fromRGB(255, 246, 232) })
+	-- candy stripes on the trunk
+	local palette = if dry then LOLLIPOP_DRY else LOLLIPOP
+	local crownColor = palette[rng:NextInteger(1, #palette)]
+	for i = 1, 3 do
+		local y = height * (0.18 + i * 0.17)
+		Props.cylinder(
+			model,
+			base + Vector3.new(0, y, 0),
+			base + Vector3.new(0, y + 0.55 * scale, 0),
+			trunk + 0.08,
+			{ Color = crownColor }
+		)
+	end
+	local crown = rng:NextNumber(9, 12) * scale
+	Props.ball(model, base + Vector3.new(0, height + crown * 0.32, 0), crown, {
+		Name = "Crown",
+		Color = crownColor,
+		CastShadow = true,
 	})
-	-- a couple of branches
-	for _ = 1, 2 do
-		local angle = rng:NextNumber(0, math.pi * 2)
-		local from = base + Vector3.new(0, height * 0.6, 0)
-		local to = from + Vector3.new(math.cos(angle) * 3, 3, math.sin(angle) * 3) * scale
-		Props.cylinder(model, from, to, 0.6 * scale, { Material = Enum.Material.Wood, Color = trunkColor })
-	end
-	local top = base + Vector3.new(0, height, 0)
-	for i = 1, 6 do
-		local offset = if i == 1
-			then Vector3.zero
-			else Vector3.new(rng:NextNumber(-3.5, 3.5), rng:NextNumber(-2.5, 2), rng:NextNumber(-3.5, 3.5)) * scale
-		local color = LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)]
-		if dry then
-			color = color:Lerp(Color3.fromRGB(150, 140, 70), 0.45)
-		end
-		Props.ball(model, top + offset, rng:NextNumber(6, 9) * scale, {
-			Material = Enum.Material.Grass,
-			Color = color,
-			CastShadow = true,
-		})
-	end
+	-- shiny spot on the crown
+	Props.ball(model, base + Vector3.new(-crown * 0.22, height + crown * 0.6, -crown * 0.22), crown * 0.22, {
+		Name = "Shine",
+		Color = Color3.fromRGB(255, 255, 255),
+		Transparency = 0.35,
+		CastShadow = false,
+	})
 	model.Parent = parent
 	return model
 end
 
--- Tall narrow tree (poplar-like) for variety in rows.
+-- Tall tree for variety in rows: a stack of candy balls getting smaller towards the top.
 function Props.poplar(parent: Instance, base: Vector3, scale: number, rng: Random)
 	local model = Instance.new("Model")
 	model.Name = "Poplar"
 	local height = rng:NextNumber(14, 18) * scale
-	Props.post(
-		model,
-		base,
-		height * 0.4,
-		1 * scale,
-		{ Material = Enum.Material.Wood, Color = Color3.fromRGB(90, 70, 50) }
-	)
+	Props.post(model, base, height * 0.4, 1 * scale, { Color = Color3.fromRGB(255, 246, 232) })
+	local color = LOLLIPOP[rng:NextInteger(1, #LOLLIPOP)]
 	for i = 0, 3 do
-		local d = (6 - i * 1.1) * scale
-		Props.ball(model, base + Vector3.new(0, height * 0.4 + i * 2.6 * scale, 0), d, {
-			Material = Enum.Material.Grass,
-			Color = LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)]:Lerp(Color3.fromRGB(40, 80, 40), 0.3),
+		local d = (6.5 - i * 1.2) * scale
+		Props.ball(model, base + Vector3.new(0, height * 0.4 + i * 2.7 * scale, 0), d, {
+			Color = if i % 2 == 0 then color else color:Lerp(Color3.new(1, 1, 1), 0.35),
 		})
 	end
 	model.Parent = parent
 	return model
 end
 
+-- Gumdrop bush: a few round candy-coloured drops.
 function Props.bush(parent: Instance, base: Vector3, scale: number, rng: Random, color: Color3?)
 	for _ = 1, 3 do
 		local offset = Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2)) * scale
 		local d = rng:NextNumber(2.2, 3.4) * scale
 		Props.ball(parent, base + offset + Vector3.new(0, d * 0.3, 0), d, {
-			Material = Enum.Material.Grass,
-			Color = color or LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)],
+			Color = color or LOLLIPOP[rng:NextInteger(1, #LOLLIPOP)],
 		})
 	end
 end

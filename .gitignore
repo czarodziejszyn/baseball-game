@@ -14,3 +14,7 @@ __pycache__/
 
 # UI preview outputs
 tools/ui-preview/out/
+
+# map preview outputs
+tools/map-preview/build/
+tools/map-preview/out/

@@ -17,6 +17,8 @@ Read this together with `README.md` (setup, core loop, where things are).
     and renders pets to PNG. See `tools/pet-preview/README.md`.
   - **UI preview harness** in `tools/ui-preview/` (Lune + Python): runs the real client UI and renders
     every screen at desktop + phone size (`./render_all.sh`). Lune is at `~/.cargo/bin/lune`.
+  - **Map preview** in `tools/map-preview/` (Lune + numpy): runs the real MapBuilder and renders
+    each world from the plate, down the field and from above. See its README.
   - UI rule learned: `UI.button` already has a UIScale (press animation) - never `UI.scaled` a button
     directly (Roblox uses one UIScale per object); scale a frame around it. TextScaled text wraps.
 
@@ -111,9 +113,14 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
       walls on its edges (MapBuilder `buildBoundary`, CanQuery off so camera / rays ignore them), and
       `server/BoundaryService.luau` puts anyone outside it (6 studs leeway) or below the ground back
       on their plate twice a second. The scenery (houses, stands, trees) is look-only now.
-   b) Visual overhaul, style chosen: **"bright toy world"** - same places (backyard, sandlot, stadium),
-      rebuilt like a cartoon toy set: very saturated colours, chunky rounded shapes, glossy / neon
-      accents, pastel sky, lollipop-shaped tree crowns, more detail.
+   b) Visual overhaul, style chosen: **"bright toy world"** - first pass DONE (not yet seen in game):
+      `MapBuilder/Toy.luau` runs after each world is built: every part -> SmoothPlastic, colours pushed
+      to candy (greys / beiges -> pastel candy by a stable hash, strong colours brighter; the field keeps
+      the candy `Worlds.Theme` colours), plus clouds, gumdrop bushes, balloon bunches behind the lobby
+      and a rainbow arch behind the end wall; brighter lighting with a pastel pink haze. Trees are
+      lollipops (striped trunk + glossy ball crown), poplars are candy stacks, zone signs take the
+      colour of the zone's rarest pet. Check with `tools/map-preview`. Next: user feedback per world,
+      then more hand-made detail where it's still plain (the long Sandlot / Stadium outfields).
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
    rebirth (permanent multiplier), global leaderboards on boards in each world.
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,
