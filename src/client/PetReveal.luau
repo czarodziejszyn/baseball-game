@@ -1,16 +1,16 @@
 --[[
 	PetReveal: the "you got a pet" moment.
-	  1) A tall pill-shaped capsule drops in and bounces: a glossy dome in the rarity colour (rainbow for
-	     Secret) on a baseball-style bottom with red stitching, a thin gold band between them.
-	  2) It shakes with a squash-and-stretch, more times for rarer pets, and cracks appear.
-	  3) It pops: the halves fly apart in a flash with confetti (more for rarer pets).
+	  1) A 3D capsule (RevealCapsule: glossy dome in the rarity colour - rainbow for Secret - on a white
+	     base with a gold ridge) drops in and bounces.
+	  2) It wobbles from its base, more times for rarer pets; light in the rarity colour leaks out of the
+	     seam and gets brighter with every shake.
+	  3) It pops: the lid flies up and flips back, the base drops away, a flash and confetti.
 	  4) The 3D pet pops out on a little pedestal and turns slowly; Legendary+ get twinkling sparkles.
 	  5) A name card (like the Pets panel cards) slides up: name, rarity, income, NEW DISCOVERY ribbon.
 	Everything is plain shapes (no font symbols), so it looks the same on every device.
 	Reveals are queued; if several are waiting (e.g. fast swings), they play faster.
 
-	The capsule halves are full circles inside half-height clipping frames (Roblox can't cut a 3D ball
-	at runtime). No rotation on the capsule itself: clipping doesn't work on rotated frames.
+	The capsule is 3D (a ViewportFrame); the flash, confetti, pedestal and card are 2D.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +23,7 @@ local Pets = require(Shared.Pets)
 local PetModels = require(Shared.PetModels)
 
 local UI = require(script.Parent.UI)
+local RevealCapsule = require(script.Parent.RevealCapsule)
 local ClientState = require(script.Parent.ClientState)
 local Sounds = require(script.Parent.Sounds)
 
@@ -33,8 +34,7 @@ PetReveal.PreviewPhase = nil :: string?
 
 local C = UI.Colors
 local W, H = 360, 420 -- design size of the whole reveal
-local CW, CH = 128, 172 -- capsule width / height (a pill)
-local S = 6 -- room for the outline inside the clipping frames
+local VIEW_W, VIEW_H = 220, 260 -- the capsule's viewport
 local CX, CY = W / 2, 150 -- capsule centre
 
 local gui: ScreenGui? = nil
@@ -82,130 +82,6 @@ local function fadeAll(root: Instance, seconds: number)
 			tween(d, seconds, { Transparency = 1 })
 		end
 	end
-end
-
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
-	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 210, 60)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 120)),
-	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 170, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 100, 255)),
-})
-
--- One half of the capsule: the whole pill seen through a half-height clipping frame.
-local function half(parent: Instance, top: boolean, color: Color3, rainbow: boolean): Frame
-	local clip = UI.new("Frame", {
-		Name = if top then "TopHalf" else "BottomHalf",
-		Position = UDim2.fromOffset(-S, if top then -S else CH / 2),
-		Size = UDim2.fromOffset(CW + 2 * S, CH / 2 + S),
-		BackgroundTransparency = 1,
-		ClipsDescendants = true,
-		ZIndex = 3,
-		Parent = parent,
-	})
-	local shell = UI.new("Frame", {
-		Name = "Shell",
-		Position = UDim2.fromOffset(S, if top then S else -CH / 2),
-		Size = UDim2.fromOffset(CW, CH),
-		BackgroundColor3 = if top
-			then (if rainbow then Color3.new(1, 1, 1) else color)
-			else Color3.fromRGB(250, 248, 242),
-		BackgroundTransparency = if top then 0.08 else 0,
-		ZIndex = 3,
-		Parent = clip,
-	}, { UI.round(), UI.border(C.Ink, 4) })
-	if top and rainbow then
-		UI.new("UIGradient", { Color = RAINBOW, Rotation = 20, Parent = shell })
-	else
-		UI.shade(if top then 0.35 else 0.2).Parent = shell
-	end
-	if top then
-		-- shiny highlights on the dome
-		UI.new("Frame", {
-			Name = "Gloss",
-			Position = UDim2.fromOffset(24, 22),
-			Size = UDim2.fromOffset(22, 44),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.3,
-			ZIndex = 4,
-			Parent = shell,
-		}, { UI.round() })
-		UI.new("Frame", {
-			Name = "Gloss2",
-			Position = UDim2.fromOffset(52, 16),
-			Size = UDim2.fromOffset(12, 12),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.3,
-			ZIndex = 4,
-			Parent = shell,
-		}, { UI.round() })
-	else
-		-- baseball stitching on the bottom half: two rows of red dashes curving up the sides
-		for _, side in { -1, 1 } do
-			for i = 0, 4 do
-				local t = i / 4
-				local x = CW / 2 + side * (CW * 0.3 - t * t * CW * 0.12)
-				local y = CH / 2 + 12 + t * (CH / 2 - 30)
-				UI.new("Frame", {
-					Name = "Stitch",
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromOffset(x, y),
-					Size = UDim2.fromOffset(13, 4),
-					Rotation = side * (30 - t * 20),
-					BackgroundColor3 = Color3.fromRGB(214, 48, 48),
-					BorderSizePixel = 0,
-					ZIndex = 4,
-					Parent = shell,
-				}, { UI.round() })
-			end
-		end
-	end
-	return clip
-end
-
-local function buildCapsule(root: Frame, rarityColor: Color3, rainbow: boolean)
-	local capsule = UI.new("Frame", {
-		Name = "Capsule",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, CY),
-		Size = UDim2.fromOffset(CW, CH),
-		BackgroundTransparency = 1,
-		ZIndex = 3,
-		Parent = root,
-	})
-	local top = half(capsule, true, rarityColor, rainbow)
-	local bottom = half(capsule, false, rarityColor, false)
-	-- thin gold band where the halves meet
-	local band = UI.new("Frame", {
-		Name = "Band",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 4, 0, 9),
-		BackgroundColor3 = C.Gold,
-		ZIndex = 5,
-		Parent = capsule,
-	}, { UI.round(), UI.border(C.Ink, 3) })
-	-- cracks (shown bit by bit while it shakes): a zig-zag across the dome
-	local cracks = {}
-	local x = 18
-	for i = 1, 5 do
-		local up = i % 2 == 1
-		local crack = UI.new("Frame", {
-			Name = "Crack",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x + 9, CH / 2 - 26 + (if up then -4 else 4)),
-			Size = UDim2.fromOffset(22, 4),
-			Rotation = if up then -38 else 38,
-			BackgroundColor3 = C.Ink,
-			BorderSizePixel = 0,
-			Visible = false,
-			ZIndex = 7,
-			Parent = capsule,
-		}, { UI.round() })
-		table.insert(cracks, crack)
-		x += 18
-	end
-	return capsule, top, bottom, band, cracks
 end
 
 local CONFETTI_COLORS = {
@@ -361,44 +237,89 @@ local function play(item, fast: boolean)
 	local shadow = UI.new("Frame", {
 		Name = "Shadow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, CY + CH / 2 + 10),
-		Size = UDim2.fromOffset(60, 14),
+		Position = UDim2.fromOffset(CX, CY + 104),
+		Size = UDim2.fromOffset(50, 12),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.65,
+		BackgroundTransparency = 0.6,
 		ZIndex = 1,
 		Parent = root,
 	}, { UI.round() })
-	local capsule, top, bottom, band, cracks = buildCapsule(root, rarityColor, def.Rarity == "Secret")
-	local squash = UI.new("UIScale", { Scale = 1, Parent = capsule })
+
+	-- the 3D capsule
+	local view = UI.new("ViewportFrame", {
+		Name = "CapsuleView",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(CX, CY),
+		Size = UDim2.fromOffset(VIEW_W, VIEW_H),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(150, 150, 162),
+		LightColor = Color3.fromRGB(255, 250, 240),
+		LightDirection = Vector3.new(0.5, -1, 0.6), -- from the upper left, in front
+		ZIndex = 3,
+		Parent = root,
+	})
+	view:SetAttribute("Preview", "Capsule") -- (label for the UI preview tool)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(Vector3.new(-0.5, 0.9, -7.2), Vector3.new(0, 0.1, 0))
+	camera.Parent = view
+	view.CurrentCamera = camera
+	local capsule = RevealCapsule.Build(rarityColor)
+	capsule.Model.Parent = view
+	local rainbow = def.Rarity == "Secret"
+
+	-- Animated each frame from two numbers: tilt (degrees, rocking on its base) and open (0..1).
+	local tilt = Instance.new("NumberValue")
+	local open = Instance.new("NumberValue")
+	local parts = {}
+	for _, d in capsule.Model:GetDescendants() do
+		if d:IsA("BasePart") and d ~= capsule.Glow then
+			parts[d] = d.Transparency
+		end
+	end
+	local half = RevealCapsule.Height / 2
+	local animate = RunService.RenderStepped:Connect(function()
+		local o = open.Value
+		-- rock around the bottom of the capsule, like something standing on the floor
+		local base = CFrame.new(0, -half, 0) * CFrame.Angles(0, 0, math.rad(tilt.Value)) * CFrame.new(0, half, 0)
+		capsule.Bottom:PivotTo(base * CFrame.new(0, -o * 1.2, 0))
+		capsule.Top:PivotTo(base * CFrame.new(o * 0.7, o * 2.6, o * 0.9) * CFrame.Angles(-o * 1.5, 0, -o * 0.8))
+		if o > 0 then
+			for p, t in parts do
+				p.Transparency = math.max(t, o)
+			end
+			capsule.Glow.Transparency = math.max(capsule.Glow.Transparency, o)
+		end
+		if rainbow then
+			RevealCapsule.Tint(capsule, Color3.fromHSV((os.clock() * 0.35) % 1, 0.65, 1))
+		end
+	end)
 
 	-- 1) Drop in and bounce
-	capsule.Position = UDim2.fromOffset(CX, CY - 260)
-	tween(shadow, 0.5 * speed, { Size = UDim2.fromOffset(CW, 18) })
-	tween(capsule, 0.55 * speed, { Position = UDim2.fromOffset(CX, CY) }, Enum.EasingStyle.Bounce).Completed:Wait()
+	view.Position = UDim2.fromOffset(CX, CY - 280)
+	tween(shadow, 0.5 * speed, { Size = UDim2.fromOffset(136, 20) })
+	tween(view, 0.55 * speed, { Position = UDim2.fromOffset(CX, CY) }, Enum.EasingStyle.Bounce).Completed:Wait()
 	if preview == "drop" then
 		return
 	end
 
-	-- 2) Shake (squash and stretch + side to side); cracks spread on the later shakes
+	-- 2) Wobble; the seam glows brighter with every shake
 	local shakes = if fast then 2 else 2 + rarityIndex
 	for i = 1, shakes do
 		Sounds.Play("CrateShake", { Pitch = 1 + i * 0.05 }) -- rising suspense
 		local side = if i % 2 == 0 then -1 else 1
-		tween(squash, 0.06, { Scale = 1.07 })
-		tween(capsule, 0.07, { Position = UDim2.fromOffset(CX + side * 12, CY + 3) }).Completed:Wait()
-		tween(squash, 0.06, { Scale = 1 })
-		tween(capsule, 0.07, { Position = UDim2.fromOffset(CX, CY) }).Completed:Wait()
-		local shown = math.floor(#cracks * i / shakes + 0.5)
-		for c = 1, shown do
-			cracks[c].Visible = true
-		end
-		task.wait(0.05 * speed)
+		local lean = 9 + 9 * i / shakes
+		tween(tilt, 0.08, { Value = side * lean }, Enum.EasingStyle.Sine).Completed:Wait()
+		tween(tilt, 0.1, { Value = -side * lean * 0.4 }, Enum.EasingStyle.Sine).Completed:Wait()
+		tween(tilt, 0.08, { Value = 0 }, Enum.EasingStyle.Sine).Completed:Wait()
+		capsule.Glow.Transparency = 1 - 0.9 * i / shakes
+		task.wait(0.06 * speed)
 	end
-	if preview == "crack" then
+	if preview == "shake" then
 		return
 	end
 
-	-- 3) Pop: the halves fly apart, flash + confetti
+	-- 3) Pop: lid flies off, base drops, flash + confetti
 	Sounds.Play("CrateOpen")
 	local flash = UI.new("Frame", {
 		Name = "Flash",
@@ -410,20 +331,15 @@ local function play(item, fast: boolean)
 		Parent = root,
 	}, { UI.round() })
 	tween(flash, 0.35, { Size = UDim2.fromOffset(320, 320), BackgroundTransparency = 1 })
-	for _, crack in cracks do
-		crack.Visible = false
-	end
-	tween(top, 0.35, { Position = UDim2.fromOffset(-S, -S - 90) }, Enum.EasingStyle.Quad)
-	tween(bottom, 0.35, { Position = UDim2.fromOffset(-S, CH / 2 + 50) }, Enum.EasingStyle.Quad)
-	for _, part in { top, bottom, band, shadow } do
-		fadeAll(part, 0.3)
-	end
+	tween(open, 0.45, { Value = 1 }, Enum.EasingStyle.Quad)
+	fadeAll(shadow, 0.3)
 	confetti(root, if rare then 60 else 28, rarityColor)
 	if preview == "open" then
 		return
 	end
-	task.wait(0.12)
-	capsule:Destroy()
+	task.wait(0.3)
+	animate:Disconnect()
+	view:Destroy()
 
 	-- 4) The pet on its pedestal
 	Sounds.Play(

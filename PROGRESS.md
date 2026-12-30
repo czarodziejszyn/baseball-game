@@ -97,11 +97,13 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    redone: glass power tube (green->yellow->orange fill, ticks, star cap, diamond level marker), the aim
    ball is a shaded baseball with red stitching (seams in the white band outside the GREAT ring), aim
    lines are thick bars with knobs, orange while moving and dark once clicked (`setLineLocked`).
-   New pet reveal (user picked "rarity capsule"): a pill-shaped capsule (rarity-colour dome, rainbow for
-   Secret, baseball-stitched bottom, gold band - deliberately NOT a round red/white ball with a centre
-   button, which would copy a famous franchise's look) drops, shakes + cracks, pops with confetti; the
+   New pet reveal (user picked "rarity capsule", then asked for "more realistic"): a 3D capsule
+   (`client/RevealCapsule.luau`, in a ViewportFrame: pill = cylinder + sphere caps per half, glossy
+   rarity-colour top, white base, gold ridge, neon seam ring; deliberately NOT a round red/white ball
+   with a centre button, which would copy a famous franchise's look) drops, wobbles from its base while
+   the seam glows brighter, then the lid flies off with a flash + confetti; the
    pet turns on a pedestal, sparkles for Legendary+, name card like the Pets cards. Preview scenes
-   reveal_drop / reveal_crack / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
+   reveal_drop / reveal_shake / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
    Possible next: save the sound toggles, 5 pet cards per row on phones, shine on Legendary+ cards.
 2b. **Arenas** (user request 2026-12-30), in this order:
    a) You must not be able to leave the arena (climb the stands, walk off the map): there are NO

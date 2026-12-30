@@ -2,7 +2,7 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_crack, reveal_open, reveal
+	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_shake, reveal_open, reveal
 ]]
 
 local process = require("@lune/process")
@@ -178,7 +178,7 @@ elseif scene == "toasts" then
 	local RecordBanner = rt.require(rt.client.RecordBanner)
 	RecordBanner.Show(12_480, 11_200, nil)
 elseif scene:match("^reveal") then
-	-- the pet reveal, stopped at a step: reveal_drop, reveal_crack, reveal_open, reveal (pet + card)
+	-- the pet reveal, stopped at a step: reveal_drop, reveal_shake, reveal_open, reveal (pet + card)
 	local PetReveal = rt.require(rt.client.PetReveal)
 	PetReveal.PreviewPhase = scene:match("^reveal_(%a+)") or "reveal"
 	local mythical
