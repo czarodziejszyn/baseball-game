@@ -347,6 +347,27 @@ function Worlds.GetOrigin(worldId: number): Vector3
 	return Vector3.new((worldId - 1) * Worlds.WorldSpacing, 0, 0)
 end
 
+--[[
+	Play area: where players can walk - the field and the batting area, nothing around it.
+	Invisible walls stand on its edges (MapBuilder) and the server puts anyone who still ends up
+	outside (or falls) back on their plate (BoundaryService). Relative to the world's origin.
+]]
+Worlds.PlayAreaBack = -45 -- back edge of the batting area
+Worlds.PlayAreaWallHeight = 60 -- well above the highest jump
+
+function Worlds.GetPlayArea(world: WorldDef): (number, number, number, number)
+	local half = Worlds.FieldWidth / 2
+	return -half, half, Worlds.PlayAreaBack, Worlds.GetMapLength(world)
+end
+
+-- True if `position` is inside the world's play area (with some leeway), and not below the ground.
+function Worlds.IsInPlayArea(world: WorldDef, position: Vector3, leeway: number?): boolean
+	local m = leeway or 0
+	local rel = position - Worlds.GetOrigin(world.Id)
+	local x0, x1, z0, z1 = Worlds.GetPlayArea(world)
+	return rel.Y > -12 and rel.X >= x0 - m and rel.X <= x1 + m and rel.Z >= z0 - m and rel.Z <= z1 + m
+end
+
 -- Where a player in `lane` stands to bat: side-on, facing -X (left shoulder toward the pitch).
 function Worlds.GetBattingCFrame(worldId: number, lane: number): CFrame
 	local x = (lane - (Worlds.LaneCount + 1) / 2) * Worlds.LaneSpacing + 2

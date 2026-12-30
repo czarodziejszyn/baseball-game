@@ -19,6 +19,7 @@ local WorldService = require(script.WorldService)
 local SwingService = require(script.SwingService)
 local IncomeService = require(script.IncomeService)
 local MapBuilder = require(script.MapBuilder)
+local BoundaryService = require(script.BoundaryService)
 
 if Config.TestMode then
 	warn("[BaseballSim] TEST MODE is ON: everything is free. Set Config.TestMode = false before releasing!")
@@ -29,6 +30,7 @@ DataService.Start()
 GamepassService.Start()
 SwingService.Start()
 IncomeService.Start()
+BoundaryService.Start()
 
 GamepassService.OnChanged(function(player)
 	if DataService.Get(player) then

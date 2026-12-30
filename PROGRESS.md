@@ -106,9 +106,11 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    reveal_drop / reveal_shake / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
    Possible next: save the sound toggles, 5 pet cards per row on phones, shine on Legendary+ cards.
 2b. **Arenas** (user request 2026-12-30), in this order:
-   a) You must not be able to leave the arena (climb the stands, walk off the map): there are NO
-      boundaries today. Plan: invisible walls around each world, blockers over stands / roofs, and a
-      safety net that puts anyone who falls back on their batting spot.
+   a) DONE (not yet tested in game): play area = field + batting area (`Worlds.GetPlayArea` /
+      `IsInPlayArea`, x within the field width, z from -45 to the end of the map). Invisible 60-stud
+      walls on its edges (MapBuilder `buildBoundary`, CanQuery off so camera / rays ignore them), and
+      `server/BoundaryService.luau` puts anyone outside it (6 studs leeway) or below the ground back
+      on their plate twice a second. The scenery (houses, stands, trees) is look-only now.
    b) Visual overhaul, style chosen: **"bright toy world"** - same places (backyard, sandlot, stadium),
       rebuilt like a cartoon toy set: very saturated colours, chunky rounded shapes, glossy / neon
       accents, pastel sky, lollipop-shaped tree crowns, more detail.
