@@ -2,7 +2,7 @@
 	lune run scene.luau <scene> <width> <height> [touch]
 	Starts the real client UI against a made-up player state, sets up the scene and prints the whole
 	PlayerGui as JSON (for render.py).
-	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts
+	Scenes: hud, shop, shop_balls, pets, worlds, zones, store, swing, swing_aim, toasts, reveal_drop, reveal_crack, reveal_open, reveal
 ]]
 
 local process = require("@lune/process")
@@ -177,6 +177,17 @@ elseif scene == "toasts" then
 	Notifications.Show("Wait for the ball to land!", "Info")
 	local RecordBanner = rt.require(rt.client.RecordBanner)
 	RecordBanner.Show(12_480, 11_200, nil)
+elseif scene:match("^reveal") then
+	-- the pet reveal, stopped at a step: reveal_drop, reveal_crack, reveal_open, reveal (pet + card)
+	local PetReveal = rt.require(rt.client.PetReveal)
+	PetReveal.PreviewPhase = scene:match("^reveal_(%a+)") or "reveal"
+	local mythical
+	for id, def in Pets.ById do
+		if def.Rarity == "Mythical" and (not mythical or id < mythical) then
+			mythical = id
+		end
+	end
+	PetReveal.Show({ PetId = mythical, NewDiscovery = true, Equipped = false })
 elseif scene == "swing" or scene == "swing_aim" then
 	local SwingController = rt.require(rt.client.SwingController)
 	SwingController.StartSwing()

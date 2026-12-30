@@ -640,7 +640,18 @@ local function env(scriptInst)
 		Rect = roblox.Rect,
 		BrickColor = roblox.BrickColor,
 		Font = roblox.Font,
-		Random = roblox.Random or { new = function() return { NextNumber = function() return math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end },
+		Random = roblox.Random or {
+			new = function()
+				return {
+					NextNumber = function(_, a, b)
+						return (a or 0) + math.random() * ((b or 1) - (a or 0))
+					end,
+					NextInteger = function(_, a, b)
+						return math.random(a, b)
+					end,
+				}
+			end,
+		},
 	}, { __index = _G })
 end
 

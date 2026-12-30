@@ -97,8 +97,19 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    redone: glass power tube (green->yellow->orange fill, ticks, star cap, diamond level marker), the aim
    ball is a shaded baseball with red stitching (seams in the white band outside the GREAT ring), aim
    lines are thick bars with knobs, orange while moving and dark once clicked (`setLineLocked`).
-   Possible next: save the sound toggles, 5 pet cards per row on phones, animated shine on
-   Legendary+ cards, restyle the pet reveal / hit result popup in the cartoon look.
+   New pet reveal (user picked "rarity capsule"): a pill-shaped capsule (rarity-colour dome, rainbow for
+   Secret, baseball-stitched bottom, gold band - deliberately NOT a round red/white ball with a centre
+   button, which would copy a famous franchise's look) drops, shakes + cracks, pops with confetti; the
+   pet turns on a pedestal, sparkles for Legendary+, name card like the Pets cards. Preview scenes
+   reveal_drop / reveal_crack / reveal_open / reveal (`PetReveal.PreviewPhase`, preview tool only).
+   Possible next: save the sound toggles, 5 pet cards per row on phones, shine on Legendary+ cards.
+2b. **Arenas** (user request 2026-12-30), in this order:
+   a) You must not be able to leave the arena (climb the stands, walk off the map): there are NO
+      boundaries today. Plan: invisible walls around each world, blockers over stands / roofs, and a
+      safety net that puts anyone who falls back on their batting spot.
+   b) Visual overhaul, style chosen: **"bright toy world"** - same places (backyard, sandlot, stadium),
+      rebuilt like a cartoon toy set: very saturated colours, chunky rounded shapes, glossy / neon
+      accents, pastel sky, lollipop-shaped tree crowns, more detail.
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
    rebirth (permanent multiplier), global leaderboards on boards in each world.
 4. **Publish readiness** - `Config.TestMode = false`, real gamepass IDs, developer products (cash packs,

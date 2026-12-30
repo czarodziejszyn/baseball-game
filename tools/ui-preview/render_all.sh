@@ -4,7 +4,7 @@
 cd "$(dirname "$0")"
 OUT=${1:-out}
 shift 2>/dev/null
-SCENES=${*:-"hud shop shop_balls pets worlds zones store swing swing_aim toasts"}
+SCENES=${*:-"hud shop shop_balls pets worlds zones store swing swing_aim toasts reveal_drop reveal_crack reveal_open reveal"}
 LUNE=${LUNE:-$(command -v lune || echo "$HOME/.cargo/bin/lune")}
 mkdir -p "$OUT"
 for s in $SCENES; do
