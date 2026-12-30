@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local UI = require(script.Parent.UI)
+local Sounds = require(script.Parent.Sounds)
 
 local Notifications = {}
 
@@ -39,6 +40,9 @@ local function getHolder(): Frame
 end
 
 function Notifications.Show(text: string, kind: string?)
+	if kind == "Error" then
+		Sounds.Play("Error")
+	end
 	local toast = UI.new("Frame", {
 		Size = UDim2.new(1, 0, 0, 46),
 		BackgroundColor3 = COLORS[kind or "Info"] or COLORS.Info,

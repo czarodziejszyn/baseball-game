@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Format = require(Shared.Format)
 
 local UI = require(script.Parent.UI)
+local Sounds = require(script.Parent.Sounds)
 
 local RecordBanner = {}
 
@@ -76,6 +77,7 @@ end
 	wallSmashedFor: name of the world that can now be unlocked (nil if the wall wasn't smashed).
 ]]
 function RecordBanner.Show(distance: number, previousBest: number, wallSmashedFor: string?)
+	Sounds.Play(if wallSmashedFor then "WallSmash" else "NewRecord")
 	if current then
 		current:Destroy()
 		current = nil

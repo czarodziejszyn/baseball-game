@@ -1,6 +1,6 @@
 # Progress & handoff
 
-Status of the Baseball Simulator as of **2026-12-29**, for picking up in a new session.
+Status of the Baseball Simulator as of **2026-12-30**, for picking up in a new session.
 Read this together with `README.md` (setup, core loop, where things are).
 
 ## How code gets to the game
@@ -11,7 +11,8 @@ Read this together with `README.md` (setup, core loop, where things are).
 - Nothing can be run in Roblox from the dev machine. Verification available here:
   - `stylua src` (format), `rojo build -o test.rbxl` (project builds)
   - `selene` with a temporary `std = "luau"` config (the Roblox std can't be downloaded offline):
-    only "undefined variable" errors for Roblox globals are expected
+    only "undefined variable" errors for Roblox globals are expected. Put the temp config in a scratch
+    dir and pass `--config`; the repo's own `selene.toml` (`std = "roblox"`) must stay as it is
   - **Pet preview harness** in `tools/pet-preview/` (Lune + Python): runs the real `PetModels.luau`
     and renders pets to PNG. See `tools/pet-preview/README.md`.
 
@@ -19,6 +20,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 
 | Commit | What |
 |---|---|
+| (this) | **Sound system** (`client/Sounds.luau`): all sounds wired with placeholder IDs (silent until set) - bat crack per hit quality, PERFECT explosion per bat Fx kind, slow-mo, flame loop on blazing balls, landing / meteor, Stadium crowd, swing clicks/cancel/streak, pet crate + reveal by rarity, record / wall smash, UI clicks, buy/sell/equip/travel, errors, music + ambience per world with crossfade, Music / Sound toggles under the HUD menu |
 | `2244d4d` | Pet markings painted flush on the skin (ray-traced onto the body ellipsoids), natural hind legs, darker kitten stripes |
 | `55230c7` | Movement locked from SWING until the follow-through ends; server always snaps the batter onto the spot; **Cancel swing** (button, Q, gamepad B, `SwingCancel` remote); **realistic pets** rebuilt (species presets, jointed legs, muzzles, eyes with iris/pupil/lid, fur, birds/crab/turtle/lizard detail), far pets culled |
 | `ff27235` | 3D pets (first, chibi version), rarity effects (sparkles / glow / halo / orbs), follower animations (hop, wag, fly, cheer on PERFECT), 3D baseball reveal, 3D previews in the Pets panel |
@@ -31,7 +33,7 @@ Read this together with `README.md` (setup, core loop, where things are).
 | earlier | Core game, skins, test mode, TV batting camera + slow motion, realistic distance scale (see `git log`) |
 
 The user has approved: bat look and position, character/camera position, ball skins + hit effects, the world
-scenery, and World 2 pets. The last pet round (flush markings, hind legs) was sent but **not yet reviewed in game**.
+scenery, and the pets ("approved for now", 2026-12-30).
 
 ## Where the new systems live
 
@@ -47,6 +49,7 @@ scenery, and World 2 pets. The last pet round (flush markings, hind legs) was se
 | Pet models | `src/shared/PetModels.luau` - `SPECIES` presets, `LOOKS` per pet id, body plans (`quadruped`, `rabbit`, `rodent`, `bird`, `crab`, `turtle`, `lizard`), markings (`surfaceHit`, `skinPatch`, `bodyStripe`), rarity effects |
 | Pets in the world | `src/client/PetFollower.luau` (follow/batting slots, hop/fly/wag, cheer, distance culling) |
 | Pet reveal / inventory | `src/client/PetReveal.luau`, `src/client/Panels.luau` (Pets panel) |
+| Sounds | `src/client/Sounds.luau` - `LIBRARY` (every sound: Id, Volume, Group, Vary, Looped, Gap), `MUSIC`/`AMBIENT` per `Theme.Style`, SoundGroups Sfx/Ui/Music/Ambient. Hooks: `BallRenderer` (hit), `SwingController`, `PetReveal`, `RecordBanner`, `UI.button` (click), `ClientState.Action` (`ACTION_SOUNDS`), `Notifications` (error) |
 | Saves | `src/server/DataService.luau` (`Config.DataStoreName` = `..._v2`; `_TestMode` / `_Studio` suffixes) |
 
 Geometry facts worth knowing (all measured from the R15 model used for the grips/camera):
@@ -60,13 +63,13 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
 ## To do next
 
 ### Waiting on the user
-- Review the latest pets in game (or `~/Pictures/pet_previews/*.png`, regenerate with `tools/pet-preview`)
-  and list which ones to redo. Each pet = one entry in `LOOKS` in `PetModels.luau`.
+- **Pick the sounds**: every entry in `LIBRARY` in `src/client/Sounds.luau` has `rbxassetid://0` and a
+  comment describing the wanted sound. In Studio the Output lists the ones still missing. Then tune
+  volumes by ear in game.
 
 ### Roadmap (agreed order: pets -> sound -> the rest)
-1. **Sound** - bat crack by hit quality, crowd in the Stadium, whoosh/explosion for the effects, UI clicks,
-   music per world. Needs Roblox audio IDs: wire everything with clearly marked placeholder IDs, the user
-   picks sounds from the Creator Store.
+1. ~~Sound~~ - wired (see above); only the asset IDs and volume tuning are left.
+   Possible follow-ups: save the Music / Sound toggles (now per session only), pet sounds.
 2. **UI polish** - consistent styled panels (HUD, Shop, Pets, Store), rarity-colored cards, open/close
    animations, check on phone screens.
 3. **Retention** - pet collection book (silhouettes for undiscovered), daily rewards, simple quests,
@@ -78,6 +81,9 @@ Geometry facts worth knowing (all measured from the R15 model used for the grips
    a dispenser in `Dispensers.luau`, pet entries in `Pets.luau` + `LOOKS`.
 
 ### Unverified in game / watch list
+- Sounds: never heard in game yet. Other players' hits and all landings are 3D (heard up to 250 studs
+  from the camera), your own hits are 2D. Landings of your own Auto Swing far down the field may be
+  too quiet to hear.
 - Particle textures use built-in `rbxasset://textures/particles/{fire_main,smoke_main,sparkles_main}.dds`
   (effects, pet flames). If they don't show, swap the paths in `HitEffects.luau` / `PetModels.luau`.
 - Performance: pets are 29-191 parts (avg ~84); 6 per player. Culled beyond 220 studs

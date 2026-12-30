@@ -30,6 +30,7 @@ local PetReveal = require(script.Parent.PetReveal)
 local RecordBanner = require(script.Parent.RecordBanner)
 local BatterAnimator = require(script.Parent.BatterAnimator)
 local BallRenderer = require(script.Parent.BallRenderer)
+local Sounds = require(script.Parent.Sounds)
 
 local SwingController = {}
 
@@ -302,6 +303,7 @@ local function showResult(result)
 	local title = result.Label .. "!"
 	if result.Streak and result.Streak >= 2 then
 		title ..= ("  x%d STREAK (+%d%%)"):format(result.Streak, math.floor(result.StreakBonus * 100 + 0.5))
+		Sounds.Play("Streak", { Pitch = 1 + math.min(result.Streak - 2, 8) * 0.06 }) -- higher with a longer streak
 	end
 	resultTitle.Text = title
 	resultTitle.TextColor3 = LABEL_COLORS[result.Label] or UI.Theme.Text
@@ -458,6 +460,7 @@ local function onClick()
 		return -- ignore accidental double clicks
 	end
 	clicks[stage] = t
+	Sounds.Play("SwingClick", { Pitch = 1 + (stage - 1) * 0.12 }) -- rises with each click
 	-- Freeze the bar/line exactly at the value that counts, so what you see is what you get.
 	local p = params :: SwingMath.Params
 	if stage == 1 then
@@ -554,6 +557,7 @@ function SwingController.StartSwing()
 		else ""
 	container.Visible = true
 	overlay.Visible = true
+	Sounds.Play("SwingReady")
 
 	cancelButton.Visible = true
 	ContextActionService:BindActionAtPriority("SwingCancel", function(_, inputState)
@@ -580,6 +584,7 @@ function SwingController.CancelSwing(message: string?)
 	end
 	endSwing()
 	container.Visible = false
+	Sounds.Play("SwingCancel")
 	BatterAnimator.Reset(player.Character)
 	BallRenderer.EndBattingCamera()
 	unlockMovement()

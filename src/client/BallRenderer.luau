@@ -26,6 +26,7 @@ local UI = require(script.Parent.UI)
 local BatterAnimator = require(script.Parent.BatterAnimator)
 local HitEffects = require(script.Parent.HitEffects)
 local PetFollower = require(script.Parent.PetFollower)
+local Sounds = require(script.Parent.Sounds)
 
 local BallRenderer = {}
 
@@ -325,6 +326,15 @@ local function buildBall(ballId: string): (Model, BasePart)
 	return model, core
 end
 
+-- Bat crack by hit quality (SwingMath labels)
+local CRACK_SOUNDS = {
+	PERFECT = "CrackPerfect",
+	GREAT = "CrackGreat",
+	GOOD = "CrackGood",
+	AUTO = "CrackGood",
+	WEAK = "CrackWeak",
+}
+
 local function smoothstep(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t * (3 - 2 * t)
@@ -355,11 +365,25 @@ local function onBallHit(hitter: Player, info)
 	model.Parent = folder
 	local trail = ball:FindFirstChildOfClass("Trail")
 
+	-- Your own hits are heard in full (2D); other players' hits come from where they happen (3D).
+	local function hitSound(name: string, position: Vector3, options: Sounds.PlayOptions?): Sound?
+		local o: Sounds.PlayOptions = options or {}
+		if not isMine then
+			o.At = position
+			o.Volume = (o.Volume or 1) * 0.7
+		end
+		return Sounds.Play(name, o)
+	end
+	local inStadium = isMine and Sounds.CurrentStyle() == "Stadium"
+	hitSound("Pitch", pitchStart)
+
 	local token = cameraToken
 	local elapsed = 0
 	local contact: Vector3? = nil -- where the bat actually met the ball
 	local land, height, flightStart
 	local flightFxAdded = false
+	local passedWall = false
+	local flameSound: Sound? = nil
 	local connection
 	connection = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -390,8 +414,16 @@ local function onBallHit(hitter: Player, info)
 			contact = ball.Position
 			local c = contact :: Vector3
 			impactEffect(c, perfect, info.Label)
+			hitSound(CRACK_SOUNDS[info.Label] or "CrackGood", c)
 			if perfect then
 				HitEffects.Contact(c, info.BatId)
+				hitSound("Explode" .. Skins.GetBatFx(info.BatId).Kind, c)
+				if isMine then
+					Sounds.Play("SlowMo")
+				end
+				if inStadium then
+					Sounds.Play("CrowdRoar")
+				end
 				PetFollower.Cheer(hitter) -- the hitter's pets jump for joy
 			end
 			if isMine and perfect then
@@ -406,6 +438,7 @@ local function onBallHit(hitter: Player, info)
 			-- Balls that land past the end wall must fly over it, not through it.
 			local world = Worlds.ById[info.WorldId]
 			local wallZ = if world then Worlds.GetWallZ(world) else math.huge
+			passedWall = land.Z > wallZ
 			if land.Z > wallZ and distanceStuds > 0 then
 				local a = math.clamp((wallZ - c.Z) / distanceStuds, 0.01, 0.99)
 				height = math.max(height, (Worlds.WallHeight + 4 - c.Y) / (4 * a * (1 - a)))
@@ -420,6 +453,11 @@ local function onBallHit(hitter: Player, info)
 		if not flightFxAdded then
 			flightFxAdded = true
 			local blazing = HitEffects.AttachFlight(ball, info.BallId, perfect)
+			hitSound("BallWhoosh", ball.Position)
+			if blazing then
+				-- roaring flame that flies along with the ball
+				flameSound = Sounds.Play("BallFlame", { Attach = ball, Volume = if perfect then 1 else 0.6 })
+			end
 			if trail then
 				trail.Enabled = true
 				if blazing then
@@ -457,10 +495,25 @@ local function onBallHit(hitter: Player, info)
 				then Format.Distance(info.Distance)
 				else ("%s: %s"):format(hitter.DisplayName, Format.Distance(info.Distance))
 			landingEffect(land, text, isMine)
-			if HitEffects.Landing(land, info.BallId, perfect) and isMine and perfect then
+			if flameSound then
+				flameSound:Destroy()
+			end
+			local meteor = HitEffects.Landing(land, info.BallId, perfect)
+			if meteor and isMine and perfect then
 				shakeUntil = os.clock() + SHAKE_TIME
 			end
+			Sounds.Play(if meteor then "MeteorImpact" else "Land", {
+				At = land,
+				Volume = if meteor and not perfect then 0.6 else 1, -- Fx.Always balls: smaller meteor
+			})
 			local celebrate = isMine and info.NewRecord == true
+			if inStadium then
+				if celebrate or passedWall then
+					Sounds.Play("CrowdRoar")
+				elseif info.Label ~= "WEAK" and not perfect then
+					Sounds.Play("CrowdCheer") -- (PERFECT already got its roar at contact)
+				end
+			end
 			if celebrate then
 				recordBeam(land)
 			end

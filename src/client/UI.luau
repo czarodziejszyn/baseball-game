@@ -2,6 +2,8 @@
 	UI helpers: build instances with less boilerplate, plus the shared color theme.
 ]]
 
+local Sounds = require(script.Parent.Sounds)
+
 local UI = {}
 
 UI.Theme = {
@@ -112,6 +114,9 @@ function UI.button(props: { [string]: any }, onClick: (() -> ())?): TextButton
 			PaddingRight = UDim.new(0, 6),
 		}),
 	})
+	button.Activated:Connect(function()
+		Sounds.Play("Click")
+	end)
 	if onClick then
 		button.Activated:Connect(onClick)
 	end

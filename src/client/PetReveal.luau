@@ -18,6 +18,7 @@ local Skins = require(Shared.Skins)
 
 local UI = require(script.Parent.UI)
 local ClientState = require(script.Parent.ClientState)
+local Sounds = require(script.Parent.Sounds)
 
 local PetReveal = {}
 
@@ -148,12 +149,14 @@ local function play(item, fast: boolean)
 	local shakes = if fast then 2 else 2 + rarityIndex
 	for i = 1, shakes do
 		local offset = if i % 2 == 0 then -9 else 9
+		Sounds.Play("CrateShake", { Pitch = 1 + i * 0.05 }) -- rising suspense
 		ballModel:PivotTo(CFrame.Angles(0, i * 0.5, math.rad(offset * 2.5))) -- wobble
 		tween(crate, 0.06, { Position = UDim2.fromOffset(170 + offset, 115) }).Completed:Wait()
 	end
 	crate.Position = UDim2.fromOffset(170, 115)
 
 	-- 3) Burst: crate grows and vanishes, white flash
+	Sounds.Play("CrateOpen")
 	local flash = UI.new(
 		"Frame",
 		centered({
@@ -171,6 +174,16 @@ local function play(item, fast: boolean)
 	crate:Destroy()
 
 	-- 4) The pet appears
+	local rarest = Pets.RarityOrder.Legendary
+	Sounds.Play(
+		if rarityIndex >= rarest
+			then "RevealLegendary"
+			elseif rarityIndex >= Pets.RarityOrder.Rare then "RevealRare"
+			else "RevealCommon"
+	)
+	if item.NewDiscovery then
+		Sounds.Play("NewDiscovery")
+	end
 	rays.Visible = true
 	glow.Visible = true
 	local angle = 0

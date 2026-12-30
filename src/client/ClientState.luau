@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 
 local Remotes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Remotes"))
 local Notifications = require(script.Parent.Notifications)
+local Sounds = require(script.Parent.Sounds)
 
 local ClientState = {}
 ClientState.Data = nil :: any
@@ -37,9 +38,26 @@ function ClientState.GetCash(): number
 	return ClientState.Data and ClientState.Data.Cash or 0
 end
 
+-- Sound played when an action succeeds (failures play the Error sound via the notification).
+local ACTION_SOUNDS = {
+	BuyBat = "Purchase",
+	BuyBall = "Purchase",
+	UnlockWorld = "Purchase",
+	SellPet = "Sell",
+	SellAllUnequipped = "Sell",
+	EquipBat = "Equip",
+	EquipBall = "Equip",
+	EquipPet = "Equip",
+	EquipBest = "Equip",
+	Travel = "Travel",
+}
+
 -- Sends an action to the server and shows its message (if any) as a notification.
 function ClientState.Action(name: string, ...): boolean
 	local ok, message = Remotes.Action:InvokeServer(name, ...)
+	if ok and ACTION_SOUNDS[name] then
+		Sounds.Play(ACTION_SOUNDS[name])
+	end
 	if type(message) == "string" and message ~= "" then
 		Notifications.Show(message, if ok then "Success" else "Error")
 	end

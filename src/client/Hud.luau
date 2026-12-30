@@ -1,5 +1,5 @@
 --[[
-	Hud: cash counter, menu buttons, SWING button and Auto Swing toggle.
+	Hud: cash counter, menu buttons (+ music / sound toggles), SWING button and Auto Swing toggle.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local ClientState = require(script.Parent.ClientState)
 local Panels = require(script.Parent.Panels)
 local SwingController = require(script.Parent.SwingController)
 local Notifications = require(script.Parent.Notifications)
+local Sounds = require(script.Parent.Sounds)
 
 local Hud = {}
 
@@ -66,7 +67,7 @@ function Hud.Start()
 	local menu = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(110, 300),
+		Size = UDim2.fromOffset(110, 340),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { UI.list(Enum.FillDirection.Vertical, 8) })
@@ -88,6 +89,36 @@ function Hud.Start()
 			Panels.Toggle(entry[1])
 		end)
 	end
+
+	-- Music / sound on-off, under the menu. (Only for this session for now, not saved.)
+	local toggles = UI.new("Frame", {
+		Size = UDim2.fromOffset(110, 40),
+		BackgroundTransparency = 1,
+		LayoutOrder = #MENU + 1,
+		Parent = menu,
+	}, { UI.list(Enum.FillDirection.Horizontal, 8) })
+	local function soundToggle(icon: string, groups: { string }, order: number)
+		local button
+		local function paint()
+			local on = Sounds.IsGroupEnabled(groups[1])
+			button.Text = if on then icon else icon .. "✕"
+			button.BackgroundColor3 = if on then T.Panel2 else T.Grey
+		end
+		button = UI.button({
+			Size = UDim2.fromOffset(51, 40),
+			LayoutOrder = order,
+			Parent = toggles,
+		}, function()
+			local on = not Sounds.IsGroupEnabled(groups[1])
+			for _, group in groups do
+				Sounds.SetGroupEnabled(group, on)
+			end
+			paint()
+		end)
+		paint()
+	end
+	soundToggle("🎵", { "Music" }, 1)
+	soundToggle("🔊", { "Sfx", "Ui", "Ambient" }, 2)
 
 	-- Bottom: SWING + Auto toggle
 	local swingButton = UI.button({
