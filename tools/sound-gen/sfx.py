@@ -86,10 +86,17 @@ def sparkle(seconds, rng, count=30, lo=2500, hi=9000, rising=True, decay=0.15):
 
 
 def clap(rng, bright=1.0):
-    out = np.zeros(n_of(0.12))
-    for i, at in enumerate([0.0, 0.008, 0.017]):
-        burst = bandpass(noise(0.1, rng), 900, 2600 + 2000 * bright) * env_exp(0.1, 0.012 if i < 2 else 0.035, 0.0005)
-        mix_into(out, burst, at)
+    """One hand clap: a few micro-bursts and a short tail. Every clap gets its own random spacing and
+    colour - identical claps repeated in a crowd add up to a steady ~100 Hz buzz."""
+    out = np.zeros(n_of(0.15))
+    at = 0.0
+    for _ in range(rng.integers(2, 5)):
+        hi = 2400 + 2200 * bright * rng.uniform(0.7, 1.1)
+        burst = bandpass(noise(0.1, rng), rng.uniform(700, 1100), hi) * env_exp(0.1, rng.uniform(0.006, 0.012), 0.0005)
+        mix_into(out, burst, at, rng.uniform(0.6, 1.0))
+        at += rng.uniform(0.004, 0.014)
+    tail = bandpass(noise(0.1, rng), 900, 3500) * env_exp(0.1, rng.uniform(0.02, 0.04), 0.0005)
+    mix_into(out, tail, at)
     return out
 
 
@@ -401,14 +408,17 @@ VOWELS = {
 VOWEL_GAINS = (1.0, 0.6, 0.25)
 
 
-def voice(f0_curve, vowel, rng, breath=0.15):
-    """One voice: glottal saw filtered by three formants. f0_curve: array of pitch per sample."""
+def voice(f0_curve, vowel, rng, voicing=0.3):
+    """One voice: a soft glottal tone mixed with breath, through three vowel formants.
+    voicing 0..1 = how much pitched tone vs. breath. Many strongly voiced synthetic voices together
+    drone like a buzz, so crowds keep this low (breathy) and the pitch a little unsteady."""
     n = len(f0_curve)
-    jitter = 1 + 0.01 * np.interp(np.arange(n), np.linspace(0, n, 20), rng.uniform(-1, 1, 20))
-    src = signal.sawtooth(phase_of(f0_curve * jitter, n)) + breath * rng.uniform(-1, 1, n)
+    jitter = 1 + 0.03 * np.interp(np.arange(n), np.linspace(0, n, 40), rng.uniform(-1, 1, 40))
+    glottal = lowpass(signal.sawtooth(phase_of(f0_curve * jitter, n)), 900)
+    src = voicing * glottal + (1 - voicing) * rng.uniform(-1, 1, n)
     out = np.zeros(n)
     for formant, gain in zip(VOWELS[vowel], VOWEL_GAINS):
-        out += gain * bandpass(src, formant * 0.88, formant * 1.12, 1)
+        out += gain * bandpass(src, formant * 0.8, formant * 1.2, 1)
     return out
 
 
@@ -425,7 +435,7 @@ def babble(seconds, rng, voices, syl=(0.1, 0.32), gap=(0.05, 0.6), f0=(100, 260)
             d = rng.uniform(*syl)
             n = n_of(d)
             contour = base * (1 + 0.15 * np.sin(np.linspace(0, np.pi * rng.uniform(0.5, 1.5), n)) * rng.choice([-1, 1]))
-            v = voice(contour, rng.choice(list(VOWELS)), rng, 0.2) * np.hanning(n)
+            v = voice(contour, rng.choice(list(VOWELS)), rng, 0.15) * np.hanning(n)
             st = pan(v * level, position)
             idx = (n_of(t % seconds) + np.arange(n)) % len(buf) if wrap else None
             if wrap:
@@ -446,7 +456,7 @@ def shout_crowd(seconds, rng, voices, rise, claps, whistles):
         contour = base * (1 + rise * np.sin(np.pi * np.clip(tt * 1.3, 0, 1)) * rng.uniform(0.5, 1.2))
         contour *= 1 + 0.02 * np.sin(2 * np.pi * rng.uniform(4, 7) * tt * d)
         env = np.clip(tt * d / 0.08, 0, 1) * (1 - tt) ** rng.uniform(0.6, 1.5)
-        v = voice(contour, rng.choice(["a", "o", "e", "ae", "u"]), rng, 0.35) * env
+        v = voice(contour, rng.choice(["a", "o", "e", "ae", "u"]), rng, 0.3) * env
         mix_into(buf, pan(v * rng.uniform(0.3, 1.0), rng.uniform(-0.95, 0.95)), start)
     for _ in range(claps):
         at = rng.uniform(0.1, seconds * 0.9)

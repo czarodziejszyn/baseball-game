@@ -306,7 +306,10 @@ def write_ogg(path: str, x: np.ndarray, quality: int = 6):
         wav = os.path.join(tmp, "x.wav")
         wavfile.write(wav, SR, pcm)
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", str(quality), path],
+            # bitexact: fixed stream serial + no encoder tag, so the same audio always gives the same
+            # bytes (a file only shows up as changed in git when its sound really changed)
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", str(quality),
+             "-fflags", "+bitexact", "-flags:a", "+bitexact", path],
             check=True,
         )
 

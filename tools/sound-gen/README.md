@@ -1,14 +1,15 @@
 # Sound generator
 
 Makes every sound in `src/client/Sounds.luau` from scratch: numpy/scipy synthesis, no samples, no
-downloads. Output: `assets/sounds/<Name>.ogg`, one file per `LIBRARY` entry (43 files, ~5.5 MB).
-The music is original (composed in `music.py`).
+downloads. Output: `assets/sounds/<Name>.ogg`, one file per `LIBRARY` entry (49 files, ~14 MB).
+The music is original: 3 tracks per world, composed in `songs.py`.
 
 | File | What |
 |---|---|
 | `dsp.py` | Building blocks: oscillators, plucked strings, bells, filters, reverb, envelopes, seamless-loop helpers |
 | `sfx.py` | All effects: bat cracks, explosions, meteor, crowd cheers, UI, rewards (one function per sound) |
-| `music.py` | Music loops (Backyard / Sandlot / Stadium) + ambience loops, with a tiny step sequencer |
+| `music.py` | Instruments, drums, the step sequencer (`Song`) and the ambience loops |
+| `songs.py` | The 9 music tracks: melodies in a short text notation (`mel("E5:1.5 D5:.5 ...")`), chords by name (`"Cmaj7 Am7"`), arrangement per section |
 | `generate.py` | Builds everything, sets levels, writes the .ogg files, prints a report |
 | `upload.py` | Uploads the files to Roblox and writes the IDs into `Sounds.luau` |
 
@@ -21,11 +22,16 @@ python3 generate.py Click Error        # just these
 python3 generate.py --preview DIR      # + spectrogram sheets and WAVs in DIR
 ```
 
-The output is deterministic (seeded by sound name). The report shows length, peak, loudness and, for
-loops, `seam`: the jump at the loop point vs. the audio around it (below 1 = no audible seam).
-One-shots are peak-normalised to -1 dB (the `Volume` in `LIBRARY` sets how loud they play); music loops
-are matched in loudness (-17 dB RMS), ambience at -22 dB RMS. Every loop is seamless: reverb tails and
-notes that ring past the end are folded onto the start.
+The output is deterministic down to the byte (seeded by sound name, bit-exact Ogg), so in git a file
+only shows as changed when its sound really changed - those are the ones to re-upload.
+The report shows length, peak, loudness and, for loops, `seam`: the jump at the loop point vs. the audio
+around it (below 1 = no audible seam). One-shots are peak-normalised to -1 dB (the `Volume` in `LIBRARY`
+sets how loud they play); music tracks are matched in loudness (-17 dB RMS), ambience at -22 dB RMS.
+Ambience loops are seamless (reverb tails folded onto the start); music tracks have real endings and
+the game plays a world's tracks one after another.
+
+Things that sounded bad before (keep them out): pulsed insect noise (cicadas at ~50 Hz pulses = "a bee
+next to your ear"), strongly voiced synthetic crowd voices (drone), identical repeated claps (~100 Hz buzz).
 
 To change a sound: edit its function (same name as in `LIBRARY`), regenerate just that one, listen,
 then re-upload it (`upload.py --only Name` gives it a new ID).

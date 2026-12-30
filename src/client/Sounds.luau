@@ -25,6 +25,8 @@
 	  Sounds.Play(name, { Attach = part })           -- 3D, follows a part (removed with it)
 	  extra options: Volume (multiplier), Pitch (multiplier)
 	Music and ambience follow the player's current world (MUSIC / AMBIENT below, by Theme.Style).
+	Each world has a playlist: its tracks play one after another in shuffled order (never the same
+	track twice in a row), with a short pause between them. Ambience loops underneath.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -108,18 +110,28 @@ local LIBRARY: { [string]: SoundDef } = {
 	Error           = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ui", Gap = 0.3 },  -- not enough cash etc.
 
 	------------------------------------------------------------------
-	-- Music (one per world style) and ambience loops
+	-- Music: 3 tracks per world (~1.5 min each, with an intro and an ending) and ambience loops
 	------------------------------------------------------------------
-	MusicBackyard   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music", Looped = true }, -- relaxed, sunny
-	MusicSandlot    = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music", Looped = true }, -- upbeat, playful
-	MusicStadium    = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music", Looped = true }, -- stadium organ / big energy
+	MusicBackyard1  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Lazy Afternoon": guitar + e-piano, chill
+	MusicBackyard2  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Lemonade Stand": lo-fi beat, Rhodes, flute
+	MusicBackyard3  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Hammock Swing": ukulele, marimba, whistle
+	MusicSandlot1   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Sandlot Heroes": chiptune-flavoured, bouncy
+	MusicSandlot2   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Bike Ride": bright indie/surf guitar
+	MusicSandlot3   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Bubblegum Bounce": funky clav + slap bass
+	MusicStadium1   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Seventh Inning": ballpark organ
+	MusicStadium2   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Big League": rock anthem
+	MusicStadium3   = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Music" }, -- "Stadium Lights": electronic, build-ups + drops
 	AmbientBackyard = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Ambient", Looped = true }, -- birds, light wind
 	AmbientSandlot  = { Id = PLACEHOLDER, Volume = 0.3,  Group = "Ambient", Looped = true }, -- kids playing far away, cicadas
 	AmbientStadium  = { Id = PLACEHOLDER, Volume = 0.4,  Group = "Ambient", Looped = true }, -- crowd murmur
 }
 
--- Theme.Style -> music / ambience. New worlds: add MusicX / AmbientX above and a line here.
-local MUSIC = { Backyard = "MusicBackyard", Sandlot = "MusicSandlot", Stadium = "MusicStadium" }
+-- Theme.Style -> playlist / ambience. New worlds: add their tracks + ambience above and a line here.
+local MUSIC = {
+	Backyard = { "MusicBackyard1", "MusicBackyard2", "MusicBackyard3" },
+	Sandlot = { "MusicSandlot1", "MusicSandlot2", "MusicSandlot3" },
+	Stadium = { "MusicStadium1", "MusicStadium2", "MusicStadium3" },
+}
 local AMBIENT = { Backyard = "AmbientBackyard", Sandlot = "AmbientSandlot", Stadium = "AmbientStadium" }
 
 local GROUP_VOLUME = { Sfx = 1, Ui = 0.8, Music = 0.6, Ambient = 0.8 }
@@ -131,7 +143,11 @@ local groups: { [string]: SoundGroup } = {}
 local lastPlayed: { [string]: number } = {}
 local folder: Folder? = nil
 local currentStyle: string? = nil
-local loops: { Sound } = {} -- music + ambience currently playing
+local loops: { Sound } = {} -- ambience currently playing
+local MUSIC_GAP = 3 -- seconds of quiet between two tracks
+local musicToken = 0 -- bumped on every world change, so a finished track from the old world doesn't queue the next
+local musicSound: Sound? = nil
+local lastTrack: string? = nil
 
 Sounds.Library = LIBRARY
 
@@ -281,6 +297,51 @@ local function startLoop(name: string?)
 	table.insert(loops, sound)
 end
 
+-- Picks the next track for a style: random, but not the one that just played (if there is a choice).
+-- Only tracks that have an asset ID count.
+local function pickTrack(style: string): string?
+	local choices = {}
+	for _, name in MUSIC[style] or {} do
+		if hasId(LIBRARY[name]) and (name ~= lastTrack or #(MUSIC[style] or {}) == 1) then
+			table.insert(choices, name)
+		end
+	end
+	if #choices == 0 and lastTrack and hasId(LIBRARY[lastTrack]) and table.find(MUSIC[style] or {}, lastTrack) then
+		table.insert(choices, lastTrack) -- only one track has an ID so far: repeat it
+	end
+	if #choices == 0 then
+		return nil
+	end
+	return choices[math.random(#choices)]
+end
+
+local function playMusic(style: string, token: number)
+	local name = pickTrack(style)
+	if not name then
+		return
+	end
+	lastTrack = name
+	local sound = makeSound(LIBRARY[name])
+	local target = sound.Volume
+	sound.Volume = 0
+	sound.Parent = SoundService
+	sound:Play()
+	TweenService:Create(sound, TweenInfo.new(FADE_TIME), { Volume = target }):Play()
+	musicSound = sound
+	sound.Ended:Once(function()
+		if musicToken ~= token then
+			return -- world changed meanwhile; the new world's playlist is already running
+		end
+		sound:Destroy()
+		musicSound = nil
+		task.delay(MUSIC_GAP, function()
+			if musicToken == token then
+				playMusic(style, token)
+			end
+		end)
+	end)
+end
+
 -- Switches music + ambience to a world's style (crossfade). Called when the current world changes.
 function Sounds.SetWorld(worldId: number)
 	local world = Worlds.ById[worldId]
@@ -293,7 +354,12 @@ function Sounds.SetWorld(worldId: number)
 		fadeOut(sound)
 	end
 	loops = {}
-	startLoop(MUSIC[style])
+	musicToken += 1
+	if musicSound then
+		fadeOut(musicSound)
+		musicSound = nil
+	end
+	playMusic(style, musicToken)
 	startLoop(AMBIENT[style])
 end
 

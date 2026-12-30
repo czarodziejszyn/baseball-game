@@ -17,15 +17,16 @@ import numpy as np
 
 import dsp
 from dsp import n_of
-from music import MUSIC
+from music import MUSIC as AMBIENCE
 from sfx import SFX
+from songs import SONGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "assets", "sounds")
 LUAU = os.path.join(ROOT, "src", "client", "Sounds.luau")
 
-MUSIC_RMS_DB = -17.0  # music loops all come out equally loud
+MUSIC_RMS_DB = -17.0  # all music tracks come out equally loud
 AMBIENT_RMS_DB = -22.0
 
 
@@ -61,15 +62,16 @@ def build(name):
         x = dsp.normalize(x, -1.0)
         kind = "sfx"
     else:
-        x = MUSIC[name](rng)
-        target = AMBIENT_RMS_DB if name.startswith("Ambient") else MUSIC_RMS_DB
+        is_song = name in SONGS
+        x = (SONGS if is_song else AMBIENCE)[name](rng)
+        target = MUSIC_RMS_DB if is_song else AMBIENT_RMS_DB
         x = x * 10 ** ((target - rms_db(x)) / 20)
         x = limit(x)
-        kind = "ambient" if name.startswith("Ambient") else "music"
+        kind = "music" if is_song else "ambient"
     if not np.all(np.isfinite(x)):
         raise ValueError(f"{name}: produced NaN/inf")
     path = os.path.join(OUT, name + ".ogg")
-    dsp.write_ogg(path, x, 6 if kind == "sfx" else 5)
+    dsp.write_ogg(path, x, {"sfx": 6, "ambient": 5, "music": 4}[kind])
     return name, kind, x
 
 
@@ -123,7 +125,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
 
     wanted = library_names()
-    available = set(SFX) | set(MUSIC)
+    available = set(SFX) | set(AMBIENCE) | set(SONGS)
     missing = [n for n in wanted if n not in available]
     extra = [n for n in available if n not in wanted]
     if missing:
@@ -139,7 +141,7 @@ def main():
             size = os.path.getsize(os.path.join(OUT, name + ".ogg"))
             mono = x if x.ndim == 1 else x.mean(axis=1)
             line = f"{name:16s} {kind:7s} {len(mono) / dsp.SR:6.2f}s  peak {20 * np.log10(np.max(np.abs(x)) + 1e-12):6.1f} dB  rms {rms_db(x):6.1f} dB  {size / 1024:7.1f} KB"
-            if kind != "sfx" or name == "BallFlame":
+            if kind == "ambient" or name == "BallFlame":  # the loops
                 line += f"  seam {seam_jump(x):5.1f}x"
             print(line)
 
